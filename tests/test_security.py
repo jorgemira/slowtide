@@ -376,3 +376,10 @@ def test_failed_jobs_are_reported(owner):
     call_command("report_failure", "slowtide-backup.service")
     assert len(mail.outbox) == 1
     assert "slowtide-backup" in mail.outbox[0].body
+
+
+def test_forwarded_host_must_still_be_allowed(client, db, settings):
+    settings.USE_X_FORWARDED_HOST = True
+    settings.ALLOWED_HOSTS = ["app.example"]
+    assert client.get("/login/", headers={"X-Forwarded-Host": "app.example:8443"}).status_code == 200
+    assert client.get("/login/", headers={"X-Forwarded-Host": "evil.example"}).status_code == 400

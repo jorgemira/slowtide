@@ -140,6 +140,9 @@ MAILERS = {
 
 STRICT_SIGN_IN = not DEBUG and not os.environ.get("PYTEST_VERSION")
 BEHIND_PROXY = STRICT_SIGN_IN
+# Tailscale proxies to the socket with "Host: localhost" and replaces any X-Forwarded-* header a client sends.
+# Nothing else can reach the socket, and the value must still be in ALLOWED_HOSTS.
+USE_X_FORWARDED_HOST = BEHIND_PROXY
 DEVICE_COOKIE = "__Host-device" if STRICT_SIGN_IN else "device"
 ADMIN_ENABLED = DEBUG or os.environ.get("SLOWTIDE_ADMIN") == "1"
 
