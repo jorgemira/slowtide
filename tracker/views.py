@@ -78,6 +78,8 @@ def day_context(request: HttpRequest, day: date) -> dict[str, Any]:
         "favourites": Meal.objects.filter(owner=owner, favourite=True).order_by("-pk")[:8],
         "last_weight": WeightEntry.objects.filter(owner=owner, date__lte=day).last(),
     }
+    if not any(m.slot == Meal.Slot.BREAKFAST for m in state.meals):
+        context["usual_breakfast"] = Plan(owner).on(day).breakfast
     if day == now:
         yesterday = overview.days(owner, now - timedelta(1), now - timedelta(1), now)[0]
         # You only know in the morning whether last night's fast held.
@@ -286,6 +288,19 @@ def as_planned(request: HttpRequest, day: date, owner: User) -> tuple[str, Recor
     return ("Logged as planned" if rec.count else "Nothing new to log"), rec
 
 
+def add_usual_breakfast(rec: Recorder, owner: User, day: date) -> None:
+    text = Plan(owner).on(day).breakfast
+    if text and not Meal.objects.filter(owner=owner, date=day, slot=Meal.Slot.BREAKFAST).exists():
+        rec.save(Meal(owner=owner, date=day, slot=Meal.Slot.BREAKFAST, text=text))
+
+
+@action
+def usual_breakfast(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    rec = Recorder(owner, f"Usual breakfast for {day:%d %b}")
+    add_usual_breakfast(rec, owner, day)
+    return ("Breakfast saved" if rec.count else "Breakfast is already logged"), rec
+
+
 def apply_planned(rec: Recorder, owner: User, day: date) -> None:
     """Fill only what is unknown; an explicit answer is never overwritten."""
     planned = Plan(owner).on(day)
@@ -295,6 +310,7 @@ def apply_planned(rec: Recorder, owner: User, day: date) -> None:
     if not log.ate:
         log.ate = DayLog.Ate.NORMAL
     rec.save(log)
+    add_usual_breakfast(rec, owner, day)
     if planned.gym and not Activity.objects.filter(owner=owner, date=day, kind="gym").exists():
         rec.save(Activity(owner=owner, date=day, kind="gym", minutes=60))
 

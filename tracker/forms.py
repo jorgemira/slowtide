@@ -1,3 +1,5 @@
+from typing import Any
+
 from django import forms
 
 from tracker.models import Activity, DayLog, Goal, Meal, PlanPhase, Profile, WeightEntry
@@ -119,6 +121,22 @@ class PhaseForm(forms.ModelForm):
         model = PlanPhase
         fields = ["name", "start_date", "maintenance", "fast_days", "gym_days"]
         widgets = {"start_date": DateInput()}
+
+    def __init__(self, *args: Any, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        for number, day in enumerate(WEEKDAYS, 1):
+            self.fields[f"breakfast_{number}"] = forms.CharField(
+                required=False, max_length=200, label=day, initial=self.instance.breakfasts.get(str(number), "")
+            )
+
+    @property
+    def breakfast_fields(self) -> list[forms.BoundField]:
+        return [self[f"breakfast_{number}"] for number in range(1, 8)]
+
+    def save(self, commit: bool = True) -> PlanPhase:
+        texts = {str(n): self.cleaned_data.get(f"breakfast_{n}", "") for n in range(1, 8)}
+        self.instance.breakfasts = {day: text for day, text in texts.items() if text}
+        return super().save(commit)
 
 
 class ImportForm(forms.Form):

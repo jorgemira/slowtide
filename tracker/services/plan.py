@@ -12,6 +12,7 @@ class DayPlan:
     phase: PlanPhase | None
     fast: bool = False
     gym: bool = False
+    breakfast: str = ""
 
 
 class Plan:
@@ -25,9 +26,13 @@ class Plan:
 
     def on(self, day: date) -> DayPlan:
         phase = self.phase(day)
-        if phase is None or phase.maintenance:
-            return DayPlan(phase)
-        return DayPlan(phase, day.isoweekday() in phase.fast_days, day.isoweekday() in phase.gym_days)
+        if phase is None:
+            return DayPlan(None)
+        weekday = day.isoweekday()
+        breakfast = phase.breakfasts.get(str(weekday), "")  # breakfast carries on through maintenance
+        if phase.maintenance:
+            return DayPlan(phase, breakfast=breakfast)
+        return DayPlan(phase, weekday in phase.fast_days, weekday in phase.gym_days, breakfast)
 
     def active_days(self, start: date, end: date) -> int:
         """Days in [start, end) that are not maintenance."""

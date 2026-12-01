@@ -68,6 +68,7 @@ class PlanPhase(Owned):
     maintenance = models.BooleanField(default=False, help_text="Hold weight; nothing is planned.")
     fast_days = models.JSONField(default=list, blank=True)
     gym_days = models.JSONField(default=list, blank=True)
+    breakfasts = models.JSONField(default=dict, blank=True, help_text="Usual breakfast text by ISO weekday.")
 
     class Meta:
         ordering = ["start_date"]

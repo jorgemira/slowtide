@@ -23,7 +23,14 @@ class Command(BaseCommand):
         start = today - timedelta(70)
         Profile.objects.create(owner=user, height_cm=172, birth_date=date(1990, 5, 5), sex="f")
         Goal.objects.create(owner=user, start_date=start, start_kg=78, target_date=today + timedelta(80), target_kg=69)
-        PlanPhase.objects.create(owner=user, name="Easing in", start_date=start, fast_days=[2, 4], gym_days=[3, 5])
+        PlanPhase.objects.create(
+            owner=user,
+            name="Easing in",
+            start_date=start,
+            fast_days=[2, 4],
+            gym_days=[3, 5],
+            breakfasts={"2": "Porridge and berries"},
+        )
         PlanPhase.objects.create(owner=user, name="Trip", start_date=today + timedelta(20), maintenance=True)
         PlanPhase.objects.create(
             owner=user, name="Second wind", start_date=today + timedelta(30), fast_days=[1, 3, 5], gym_days=[2, 4, 6]

@@ -387,3 +387,28 @@ def test_backup_can_be_restored(tmp_path, settings):
     restored.write_bytes(gzip.decompress(files[-1].read_bytes()))
     assert sqlite3.connect(restored).execute("SELECT username FROM accounts_user").fetchall() == [("ana",)]
     assert files[-1].stat().st_mode & 0o777 == 0o600
+
+
+# ── Usual breakfast ─────────────────────────────────────────────────────────
+
+
+def test_usual_breakfast_follows_the_phase_and_is_never_assumed(act, web):
+    PlanPhase.objects.update(breakfasts={"3": "Porridge"})
+    assert b"Had breakfast: Porridge" in web.get("/").content
+    assert not Meal.objects.exists()
+    act("usual_breakfast")
+    act("usual_breakfast")
+    act("as_planned")
+    assert [m.text for m in Meal.objects.all()] == ["Porridge"]
+    assert b"Had breakfast" not in web.get("/").content
+    act("usual_breakfast", TODAY - timedelta(1))  # a free day has nothing to add
+    assert Meal.objects.count() == 1
+
+
+def test_breakfasts_are_edited_per_phase_and_continue_in_maintenance(web):
+    pk = PlanPhase.objects.get().pk
+    data = {"name": "Base", "start_date": "2030-05-01", "maintenance": "on", "breakfast_3": "Toast", "breakfast_7": ""}
+    web.post(f"/plan/phase/{pk}/", data)
+    assert PlanPhase.objects.get().breakfasts == {"3": "Toast"}
+    assert b'value="Toast"' in web.get(f"/plan/phase/{pk}/").content
+    assert b"Had breakfast: Toast" in web.get("/").content
