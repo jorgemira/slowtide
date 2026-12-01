@@ -164,6 +164,8 @@ if not DEBUG and not os.environ.get("PYTEST_VERSION"):
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_NAME = "__Host-session"
     CSRF_COOKIE_SECURE = True
+    # Sites on sibling names of the same tailnet count as the same site; the prefix stops them planting this cookie.
+    CSRF_COOKIE_NAME = "__Host-csrftoken"
     # No HSTS on purpose: it applies to the whole hostname, including other services on other ports.
 
 REST_FRAMEWORK = {

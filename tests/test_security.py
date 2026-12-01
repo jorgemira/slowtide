@@ -1,5 +1,9 @@
+import os
 import re
+import subprocess
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pyotp
@@ -383,3 +387,29 @@ def test_forwarded_host_must_still_be_allowed(client, db, settings):
     settings.ALLOWED_HOSTS = ["app.example"]
     assert client.get("/login/", headers={"X-Forwarded-Host": "app.example:8443"}).status_code == 200
     assert client.get("/login/", headers={"X-Forwarded-Host": "evil.example"}).status_code == 400
+
+
+def test_every_production_cookie_is_host_bound(tmp_path):
+    """Read in a fresh process, because tests themselves run with the relaxed settings."""
+    names = ["SESSION_COOKIE_NAME", "CSRF_COOKIE_NAME", "DEVICE_COOKIE"]
+    show = f"from config import settings as s; print(*[getattr(s, n) for n in {names}])"
+    show += "; print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE)"
+    env = {"PATH": os.environ["PATH"], "SLOWTIDE_SECRET_KEY": "x" * 50, "SLOWTIDE_DATA_DIR": str(tmp_path)}
+    root = Path(__file__).parent.parent
+    done = subprocess.run([sys.executable, "-c", show], cwd=root, env=env, capture_output=True, text=True, check=True)  # noqa: S603
+    cookies, secure = done.stdout.splitlines()
+    assert all(name.startswith("__Host-") for name in cookies.split())
+    assert secure == "True True"
+
+
+def test_script_reads_the_prefixed_token():
+    script = (Path(__file__).parent.parent / "tracker/static/tracker/app.js").read_text()
+    assert "__Host-csrftoken=" in script
+
+
+def test_sibling_site_cannot_post(owner, settings):
+    c = Client(enforce_csrf_checks=True)
+    token = c.get("/login/").content.decode().split('csrfmiddlewaretoken" value="')[1].split('"')[0]
+    data = {"username": "ana", "password": PASSWORD, "csrfmiddlewaretoken": token}
+    assert c.post("/login/", data, headers={"Origin": "https://sibling.example.ts.net"}).status_code == 403
+    assert c.post("/login/", data, headers={"Origin": "http://testserver"}).status_code == 302

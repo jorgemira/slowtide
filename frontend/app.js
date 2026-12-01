@@ -68,7 +68,8 @@ function badge() {
 
 // Every submission gets its own id, so a retry is applied once but a second tap is a new entry.
 document.addEventListener("htmx:configRequest", (e) => {
-  const token = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1];
+  const token = (document.cookie.match(/(?:^|; )__Host-csrftoken=([^;]+)/)
+    ?? document.cookie.match(/(?:^|; )csrftoken=([^;]+)/))?.[1];
   if (token) e.detail.headers["X-CSRFToken"] = token;
   if (e.detail.elt.closest?.("[data-log]")) e.detail.parameters.set
     ? e.detail.parameters.set("op_id", uuid()) : (e.detail.parameters.op_id = uuid());

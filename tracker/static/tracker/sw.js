@@ -1,5 +1,5 @@
 // Network first, so data is never stale while online; the last copy is the offline fallback.
-const CACHE = "slowtide-v5";
+const CACHE = "slowtide-v6";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
