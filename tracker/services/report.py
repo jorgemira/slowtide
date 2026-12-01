@@ -31,7 +31,7 @@ class Report:
     fasts_unknown: int
     gym: int
     gym_planned: int
-    gym_known: bool
+    training_known: bool
     rows: int
     row_days: int
     row_minutes: int
@@ -47,6 +47,11 @@ class Report:
         if self.change <= -0.1:
             return f"Trend down {-self.change:.1f} kg"
         return f"Trend up {self.change:.1f} kg" if self.change >= 0.1 else "Holding steady"
+
+    @property
+    def fasts_known(self) -> bool:
+        """False when no fast was recorded and none of the planned ones was answered."""
+        return bool(self.fasts) or self.fasts_unknown < self.fasts_planned or not self.fasts_planned
 
     @property
     def empty(self) -> bool:
@@ -76,7 +81,7 @@ def build(owner: User, monday: date) -> Report:
         gym=sum(a.kind == "gym" for a in acts),
         # Without any training logged that week, the classes are unknown rather than missed.
         gym_planned=sum(d.planned_gym for d in week) if acts else 0,
-        gym_known=bool(acts),
+        training_known=bool(acts),
         rows=sum(a.kind == "row" for a in acts),
         row_days=sum(d.row_done for d in week),
         row_minutes=round(sum(a.minutes or 0 for a in acts if a.kind == "row")),

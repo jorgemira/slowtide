@@ -3,9 +3,9 @@
 
 {% if r.current %}Trend: {{ r.current|floatformat:1 }} kg{% if r.to_go %}, {{ r.to_go|floatformat:1 }} kg to {{ r.target }}{% endif %}
 {% endif %}Weigh-ins: {{ r.weighins }}
-Fasts: {{ r.fasts }}{% if r.fasts_planned %} of {{ r.fasts_planned }} planned{% endif %}{% if r.fasts_unknown %} ({{ r.fasts_unknown }} not answered){% endif %}
-Gym: {% if r.gym_known %}{{ r.gym }}{% else %}not logged{% endif %}{% if r.gym_planned %} of {{ r.gym_planned }} planned{% endif %}
-Rowing: {{ r.row_days }} day{{ r.row_days|pluralize }}, {{ r.row_minutes }} min{% if r.other_minutes %}
+Fasts: {% if r.fasts_known %}{{ r.fasts }}{% if r.fasts_planned %} of {{ r.fasts_planned }} planned{% endif %}{% if r.fasts_unknown %} ({{ r.fasts_unknown }} not answered){% endif %}{% else %}not answered{% endif %}
+Gym: {% if r.training_known %}{{ r.gym }}{% else %}not logged{% endif %}{% if r.gym_planned %} of {{ r.gym_planned }} planned{% endif %}
+Rowing: {% if r.training_known %}{{ r.row_days }} day{{ r.row_days|pluralize }}, {{ r.row_minutes }} min{% else %}not logged{% endif %}{% if r.other_minutes %}
 Other: {{ r.other_minutes }} min{% endif %}
 {% if r.reached %}
 {% for m in r.reached %}* {{ m.label }} ({{ m.date|date:"j M" }})

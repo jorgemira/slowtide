@@ -326,7 +326,7 @@ def test_weighins_alone_never_mean_the_gym_was_skipped(user):
     for n in range(28):
         WeightEntry.objects.create(owner=user, date=TODAY - timedelta(n), kg=70, source="import")
     r = report.build(user, MONDAY)
-    assert (r.gym_planned, r.gym_known) == (0, False)
+    assert (r.gym_planned, r.training_known) == (0, False)
     assert not any("gym" in s.text for s in r.suggestions)
 
 
@@ -340,3 +340,16 @@ def test_gym_suggestion_needs_two_weeks_of_logged_training(user):
     Activity.objects.create(owner=user, date=MONDAY + timedelta(1), kind="gym", minutes=60)
     texts = [s.text for s in report.build(user, MONDAY).suggestions]
     assert not any("plan fewer" in text for text in texts)
+
+
+def test_an_unlogged_week_reads_as_unknown(user, web):
+    Preference.objects.create(owner=user, weekly_email=True, email_address="ana@example.com")
+    for n in range(7):
+        WeightEntry.objects.create(owner=user, date=MONDAY + timedelta(n), kg=70)
+    text = send(dry_run=True)
+    for line in ("Fasts: not answered", "Gym: not logged", "Rowing: not logged"):
+        assert line in text
+    DayLog.objects.create(owner=user, date=MONDAY, fast="no")
+    assert "Fasts: 0 of 2 planned (1 not answered)" in send(dry_run=True)
+    web.force_login(user)
+    assert web.get(f"/trends/week/{MONDAY}/").status_code == 200
