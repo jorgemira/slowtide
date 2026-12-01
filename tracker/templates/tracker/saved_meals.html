@@ -1,0 +1,4 @@
+{% extends "tracker/base.html" %}{% block title %}One-tap meals · Slowtide{% endblock %}
+{% block main %}<h1>One-tap meals</h1><p class="soft">These appear as buttons on every day. Saving one here doesn't log it.</p>
+{% if items %}<section class="card">{% for i in items %}<a class="item" href="{% url 'saved_meal' i.pk %}"><div>{{ i }}<div class="soft">{{ i.get_slot_display }}{% if i.kcal is not None %} · {{ i.kcal }} kcal{% endif %}{% if i.protein_g is not None %} · {{ i.protein_g|floatformat:-1 }} g protein{% endif %}</div></div><span class="btn small">Edit</span></a>{% endfor %}</section>{% endif %}
+<form class="card" method="post">{% csrf_token %}<h2>{% if item.pk %}Edit{% else %}Add one{% endif %}</h2>{% include "tracker/_fields.html" %}<button class="btn main">Save</button>{% if item.pk %}<button class="btn ghost" name="delete" value="1" formnovalidate>Delete</button>{% endif %}</form>{% endblock %}

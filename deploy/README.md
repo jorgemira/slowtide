@@ -26,3 +26,12 @@ cd ~/.local/share/slowtide && mkdir -p replaced && mv slowtide.sqlite3* replaced
 gunzip -c backups/slowtide-YYYYMMDD-HHMMSS.sqlite3.gz > slowtide.sqlite3
 systemctl --user start slowtide
 ```
+
+## Encrypted off-site backups
+
+Create a key pair somewhere other than the Pi (`age-keygen -o slowtide-key.txt`), keep the file in a password manager and
+put only its public key in `SLOWTIDE_AGE_RECIPIENT`. Create an rclone remote called `slowtide`; for Google Drive choose
+the `drive.file` scope, which limits it to files it created. Each nightly backup is then encrypted, uploaded and compared
+by checksum. The app's *More* page warns when the last verified upload is over three days old.
+
+To restore, decrypt first and continue as above: `age -d -i slowtide-key.txt -o backup.sqlite3.gz FILE.age`

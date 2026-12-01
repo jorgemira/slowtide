@@ -8,10 +8,10 @@ from django.core import serializers
 from django.db import transaction
 
 from accounts.models import User
-from tracker.models import Activity, Change, DayLog, Goal, Meal, Owned, PlanPhase, Profile, WeightEntry
+from tracker.models import Activity, Change, DayLog, Goal, Meal, Owned, PlanPhase, Profile, SavedMeal, WeightEntry
 
 TRACKED: dict[str, type[Owned]] = {
-    m._meta.model_name or "": m for m in (Profile, Goal, PlanPhase, WeightEntry, DayLog, Meal, Activity)
+    m._meta.model_name or "": m for m in (Profile, Goal, PlanPhase, WeightEntry, DayLog, Meal, Activity, SavedMeal)
 }
 
 

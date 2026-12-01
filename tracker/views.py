@@ -14,7 +14,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.forms import ModelForm
-from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse, QueryDict
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -22,8 +22,19 @@ from django.utils import timezone
 from accounts.models import User
 from tracker import forms
 from tracker.http import members, methods
-from tracker.models import Activity, Change, DayLog, Goal, Meal, PlanPhase, ProcessedOperation, Profile, WeightEntry
-from tracker.services import history, importers, overview
+from tracker.models import (
+    Activity,
+    Change,
+    DayLog,
+    Goal,
+    Meal,
+    PlanPhase,
+    ProcessedOperation,
+    Profile,
+    SavedMeal,
+    WeightEntry,
+)
+from tracker.services import history, importers, offsite, overview, workouts
 from tracker.services.history import TRACKED, Recorder, UndoConflict
 from tracker.services.plan import Plan, clashes
 
@@ -75,6 +86,9 @@ def day_context(request: HttpRequest, day: date) -> dict[str, Any]:
         "slots": Meal.Slot.choices,
         "qualities": Meal.Quality.choices,
         "sizes": Meal.Size.choices,
+        "saved": SavedMeal.objects.filter(owner=owner),
+        "workouts": workouts.grouped(),
+        "recent_rows": recent_rows(owner),
         "favourites": Meal.objects.filter(owner=owner, favourite=True).order_by("-pk")[:8],
         "last_weight": WeightEntry.objects.filter(owner=owner, date__lte=day).last(),
     }
@@ -122,6 +136,13 @@ def today_view(request: HttpRequest) -> HttpResponse:
 @members("GET")
 def day_view(request: HttpRequest, day: str) -> HttpResponse:
     return render(request, "tracker/day.html", day_context(request, parse_day(day)))
+
+
+def recent_rows(owner: User) -> list[workouts.Workout]:
+    """The last few different PyRow workouts, for logging the same one again."""
+    titles = Activity.objects.filter(owner=owner, kind="row").order_by("-date", "-pk").values_list("title", flat=True)
+    known = workouts.library()
+    return [known[t] for t in dict.fromkeys(titles[:60]) if t in known][:4]
 
 
 DayAction = Callable[[HttpRequest, date, User], tuple[str, Recorder]]
@@ -233,8 +254,33 @@ def activity(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorde
     obj = find(Activity, owner, pk) if pk else Activity(owner=owner, date=day)
     rec = Recorder(owner, f"Exercise for {day:%d %b}")
     obj.source = "manual"
-    saved = save_form(rec, forms.ActivityForm(request.POST, instance=obj))
+    saved = save_form(rec, forms.ActivityForm(with_workout(request.POST, obj), instance=obj))
     return f"{saved.get_kind_display()} saved", rec
+
+
+def with_workout(post: QueryDict, before: Activity) -> QueryDict:
+    """Fill name, level and minutes from the chosen PyRow workout. Minutes typed by hand win (a session cut short)."""
+    name = post.get("workout", "")
+    if not name or post.get("kind") != "row":
+        return post
+    workout = workouts.library().get(name)
+    if workout is None:
+        raise ValidationError("Unknown workout.")
+    data = post.copy()
+    data["title"], data["level"] = workout.name, workout.level
+    typed = post.get("minutes", "").strip()
+    switched = before.pk and before.title != name and typed == f"{before.minutes or 0:g}"
+    if not typed or switched:
+        data["minutes"] = f"{workout.minutes:g}"
+    return data
+
+
+@action
+def saved_meal(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    item = find(SavedMeal, owner, request.POST.get("pk"))
+    rec = Recorder(owner, f"{item.text} on {day:%d %b}")
+    rec.save(Meal(owner=owner, date=day, slot=item.slot, text=item.text, kcal=item.kcal, protein_g=item.protein_g))
+    return f"{item.text} added", rec
 
 
 @action
@@ -646,7 +692,25 @@ def history_view(request: HttpRequest) -> HttpResponse:
 
 @members("GET")
 def more_view(request: HttpRequest) -> HttpResponse:
-    return render(request, "tracker/more.html")
+    return render(request, "tracker/more.html", {"offsite": offsite.status()})
+
+
+@members("GET", "POST")
+def saved_meals_view(request: HttpRequest, pk: int | None = None) -> HttpResponse:
+    owner = person(request)
+    item = get_object_or_404(SavedMeal, pk=pk, owner=owner) if pk else SavedMeal(owner=owner)
+    form = forms.SavedMealForm(request.POST or None, instance=item)
+    if request.method == "POST":
+        rec = Recorder(owner, "Saved meals")
+        if request.POST.get("delete") and item.pk:
+            rec.delete(item)
+        elif form.is_valid():
+            rec.save(form.save(commit=False))
+        if rec.count or not form.errors:
+            messages.success(request, "Saved", extra_tags=str(rec.batch) if rec.count else "")
+            return redirect("saved_meals")
+    context = {"form": form, "item": item, "items": SavedMeal.objects.filter(owner=owner)}
+    return render(request, "tracker/saved_meals.html", context)
 
 
 # ── PWA ─────────────────────────────────────────────────────────────────────

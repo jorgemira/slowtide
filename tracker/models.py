@@ -161,6 +161,23 @@ class Meal(Owned):
         return self.text or self.get_slot_display()
 
 
+class SavedMeal(Owned):
+    """A one-tap meal template. It is not a record of having eaten anything."""
+
+    slot = models.CharField(max_length=10, choices=Meal.Slot.choices, default=Meal.Slot.SNACK)
+    text = models.CharField("name", max_length=200)
+    kcal = models.PositiveIntegerField(null=True, blank=True, validators=[MaxValueValidator(10000)])
+    protein_g = models.FloatField(
+        "protein (g)", null=True, blank=True, validators=[MinValueValidator(0), MaxValueValidator(1000)]
+    )
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return self.text
+
+
 class Activity(Owned):
     class Kind(models.TextChoices):
         GYM = "gym", "Gym"

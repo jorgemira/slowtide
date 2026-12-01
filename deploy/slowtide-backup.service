@@ -1,5 +1,6 @@
 [Unit]
 Description=Slowtide backup
+OnSuccess=slowtide-offsite.service
 
 [Service]
 Type=oneshot

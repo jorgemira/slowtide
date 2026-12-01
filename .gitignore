@@ -3,7 +3,7 @@ node_modules/
 __pycache__/
 *.pyc
 .env
-data/
+/data/
 staticfiles/
 .pytest_cache/
 .ruff_cache/

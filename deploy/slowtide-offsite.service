@@ -1,0 +1,9 @@
+[Unit]
+Description=Slowtide encrypted off-site backup
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/slowtide/env
+ExecStart=%h/slowtide/deploy/offsite.sh
+UMask=0077

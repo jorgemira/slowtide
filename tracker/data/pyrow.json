@@ -1,0 +1,582 @@
+[
+{
+"name": "Beginner - British Rowing Go Row - Week 1",
+"level": "beginner",
+"minutes": 14.0
+},
+{
+"name": "Beginner - Concept2 First Strokes",
+"level": "beginner",
+"minutes": 15.0
+},
+{
+"name": "Beginner - British Rowing Go Row - Week 4",
+"level": "beginner",
+"minutes": 18.0
+},
+{
+"name": "Beginner - Technique Drills Circuit",
+"level": "beginner",
+"minutes": 18.0
+},
+{
+"name": "Beginner - Concept2 Stroke Rate Explorer",
+"level": "beginner",
+"minutes": 20.0
+},
+{
+"name": "Beginner - Steady State - Short",
+"level": "beginner",
+"minutes": 26.0
+},
+{
+"name": "Beginner - Drill Focus - Short",
+"level": "beginner",
+"minutes": 26.0
+},
+{
+"name": "Beginner - Easy Intervals - Short",
+"level": "beginner",
+"minutes": 26.0
+},
+{
+"name": "Beginner - Pete Plan - Week 1",
+"level": "beginner",
+"minutes": 26.0
+},
+{
+"name": "Beginner - Concept2 Two Tens",
+"level": "beginner",
+"minutes": 29.0
+},
+{
+"name": "Beginner - Steady State - Medium",
+"level": "beginner",
+"minutes": 36.0
+},
+{
+"name": "Beginner - Drill Focus - Medium",
+"level": "beginner",
+"minutes": 36.0
+},
+{
+"name": "Beginner - Easy Intervals - Medium",
+"level": "beginner",
+"minutes": 36.0
+},
+{
+"name": "Beginner - Mixed Drills & Rowing - Long",
+"level": "beginner",
+"minutes": 46.0
+},
+{
+"name": "Beginner - Steady State - Long",
+"level": "beginner",
+"minutes": 46.0
+},
+{
+"name": "Beginner - Drill Focus - Long",
+"level": "beginner",
+"minutes": 46.0
+},
+{
+"name": "Beginner - Endurance Build - Long",
+"level": "beginner",
+"minutes": 46.0
+},
+{
+"name": "Beginner - Easy Pyramid - Long",
+"level": "beginner",
+"minutes": 46.0
+},
+{
+"name": "Intermediate - Tabata",
+"level": "intermediate",
+"minutes": 9.8
+},
+{
+"name": "Intermediate - Lunch Break Tabata - Gemini",
+"level": "intermediate",
+"minutes": 11.8
+},
+{
+"name": "Intermediate - 30/30 Intervals",
+"level": "intermediate",
+"minutes": 15.5
+},
+{
+"name": "Intermediate - High-Low Split - Gemini",
+"level": "intermediate",
+"minutes": 19.0
+},
+{
+"name": "Intermediate - 2K Test",
+"level": "intermediate",
+"minutes": 21.5
+},
+{
+"name": "Intermediate - HIIT 30/30 Sprint Blitz",
+"level": "intermediate",
+"minutes": 22.0
+},
+{
+"name": "Intermediate - Interval 6x2min",
+"level": "intermediate",
+"minutes": 23.0
+},
+{
+"name": "Intermediate - Quick Power 20 - Gemini",
+"level": "intermediate",
+"minutes": 23.0
+},
+{
+"name": "Intermediate - 8x1min Speed Intervals",
+"level": "intermediate",
+"minutes": 23.5
+},
+{
+"name": "Intermediate - Concept2 1min On/Off",
+"level": "intermediate",
+"minutes": 24.0
+},
+{
+"name": "Intermediate - Metabolic Wave - Gemini",
+"level": "intermediate",
+"minutes": 24.0
+},
+{
+"name": "Intermediate - Intervals - Short",
+"level": "intermediate",
+"minutes": 26.0
+},
+{
+"name": "Intermediate - Pyramid - Short",
+"level": "intermediate",
+"minutes": 26.0
+},
+{
+"name": "Intermediate - Steady State - Short",
+"level": "intermediate",
+"minutes": 26.0
+},
+{
+"name": "Intermediate - 5000m Simulation - Gemini",
+"level": "intermediate",
+"minutes": 26.0
+},
+{
+"name": "Intermediate - Speed Pyramid 5-4-3-2-1",
+"level": "intermediate",
+"minutes": 27.0
+},
+{
+"name": "Intermediate - Pyramid with Rest",
+"level": "intermediate",
+"minutes": 28.0
+},
+{
+"name": "Intermediate - 4x4min Aerobic",
+"level": "intermediate",
+"minutes": 28.0
+},
+{
+"name": "Intermediate - Two Tens",
+"level": "intermediate",
+"minutes": 29.0
+},
+{
+"name": "Intermediate - Power Intervals - Gemini",
+"level": "intermediate",
+"minutes": 29.0
+},
+{
+"name": "Intermediate - Ascending Ladder 1-2-3-4-3-2-1",
+"level": "intermediate",
+"minutes": 29.5
+},
+{
+"name": "Intermediate - 3-2-1 Stroke Rate Pyramid",
+"level": "intermediate",
+"minutes": 30.0
+},
+{
+"name": "Intermediate - Fartlek Pickups",
+"level": "intermediate",
+"minutes": 30.0
+},
+{
+"name": "Intermediate - Pete Plan - Speed",
+"level": "intermediate",
+"minutes": 32.5
+},
+{
+"name": "Intermediate - Negative Split 2x12",
+"level": "intermediate",
+"minutes": 33.0
+},
+{
+"name": "Intermediate - Power Endurance - Gemini",
+"level": "intermediate",
+"minutes": 33.0
+},
+{
+"name": "Intermediate - 12x30s Max Effort",
+"level": "intermediate",
+"minutes": 34.0
+},
+{
+"name": "Intermediate - 10x90s On/Off",
+"level": "intermediate",
+"minutes": 34.5
+},
+{
+"name": "Intermediate - 5x5min Threshold",
+"level": "intermediate",
+"minutes": 35.0
+},
+{
+"name": "Intermediate - Balanced 10x2:30",
+"level": "intermediate",
+"minutes": 35.5
+},
+{
+"name": "Intermediate - Intervals - Medium",
+"level": "intermediate",
+"minutes": 36.0
+},
+{
+"name": "Intermediate - Pyramid - Medium",
+"level": "intermediate",
+"minutes": 36.0
+},
+{
+"name": "Intermediate - Steady State - Medium",
+"level": "intermediate",
+"minutes": 36.0
+},
+{
+"name": "Intermediate - Stroke Rate Wave",
+"level": "intermediate",
+"minutes": 36.0
+},
+{
+"name": "Intermediate - Power Bursts - Medium",
+"level": "intermediate",
+"minutes": 36.0
+},
+{
+"name": "Intermediate - Ratings Ladder",
+"level": "intermediate",
+"minutes": 38.0
+},
+{
+"name": "Intermediate - Waterfall 12-10-8",
+"level": "intermediate",
+"minutes": 40.0
+},
+{
+"name": "Intermediate - Fat-Oxidation - Gemini",
+"level": "intermediate",
+"minutes": 41.0
+},
+{
+"name": "Intermediate - Pete Plan - Long Intervals",
+"level": "intermediate",
+"minutes": 41.0
+},
+{
+"name": "Intermediate - Pete Plan - AT",
+"level": "intermediate",
+"minutes": 43.0
+},
+{
+"name": "Intermediate - Intervals - Long",
+"level": "intermediate",
+"minutes": 46.0
+},
+{
+"name": "Intermediate - Pyramid - Long",
+"level": "intermediate",
+"minutes": 46.0
+},
+{
+"name": "Intermediate - Endurance - Long",
+"level": "intermediate",
+"minutes": 46.0
+},
+{
+"name": "Intermediate - 3x12min Aerobic Build",
+"level": "intermediate",
+"minutes": 46.0
+},
+{
+"name": "Intermediate - Race Simulation - Long",
+"level": "intermediate",
+"minutes": 46.0
+},
+{
+"name": "Intermediate - The Step-Up 40 - Gemini",
+"level": "intermediate",
+"minutes": 46.0
+},
+{
+"name": "Intermediate - Threshold 45 - Gemini",
+"level": "intermediate",
+"minutes": 55.0
+},
+{
+"name": "Intermediate - Endurance Hour - Gemini",
+"level": "intermediate",
+"minutes": 60.0
+},
+{
+"name": "Intermediate - The Long Slow Burn - Gemini",
+"level": "intermediate",
+"minutes": 75.0
+},
+{
+"name": "Advanced - Tabata",
+"level": "advanced",
+"minutes": 9.8
+},
+{
+"name": "Advanced - Lunch Break Tabata - Gemini",
+"level": "advanced",
+"minutes": 11.8
+},
+{
+"name": "Advanced - 30/30 Sprint Intervals",
+"level": "advanced",
+"minutes": 13.5
+},
+{
+"name": "Advanced - High-Low Split - Gemini",
+"level": "advanced",
+"minutes": 19.0
+},
+{
+"name": "Advanced - HIIT 30/30 Sprint Blitz",
+"level": "advanced",
+"minutes": 22.0
+},
+{
+"name": "Advanced - Quick Power 20 - Gemini",
+"level": "advanced",
+"minutes": 23.0
+},
+{
+"name": "Advanced - Interval 6x2min",
+"level": "advanced",
+"minutes": 23.0
+},
+{
+"name": "Advanced - 8x1min Speed Intervals",
+"level": "advanced",
+"minutes": 23.5
+},
+{
+"name": "Advanced - Metabolic Wave - Gemini",
+"level": "advanced",
+"minutes": 24.0
+},
+{
+"name": "Advanced - 2K Test",
+"level": "advanced",
+"minutes": 25.5
+},
+{
+"name": "Advanced - Power Intervals - Short",
+"level": "advanced",
+"minutes": 26.0
+},
+{
+"name": "Advanced - Steady State Tempo",
+"level": "advanced",
+"minutes": 26.0
+},
+{
+"name": "Advanced - Speed Pyramid 5-4-3-2-1",
+"level": "advanced",
+"minutes": 27.0
+},
+{
+"name": "Advanced - Concept2 1min On/Off",
+"level": "advanced",
+"minutes": 28.0
+},
+{
+"name": "Advanced - 4x4min Threshold",
+"level": "advanced",
+"minutes": 28.0
+},
+{
+"name": "Advanced - Pyramid with Rest",
+"level": "advanced",
+"minutes": 28.0
+},
+{
+"name": "Advanced - Sprint Pyramid - Short",
+"level": "advanced",
+"minutes": 29.0
+},
+{
+"name": "Advanced - Power Intervals - Gemini",
+"level": "advanced",
+"minutes": 29.0
+},
+{
+"name": "Advanced - Two Tens",
+"level": "advanced",
+"minutes": 29.0
+},
+{
+"name": "Advanced - 5000m Simulation - Gemini",
+"level": "advanced",
+"minutes": 30.0
+},
+{
+"name": "Advanced - 3-2-1 Stroke Rate Pyramid",
+"level": "advanced",
+"minutes": 30.0
+},
+{
+"name": "Advanced - Fartlek Surges",
+"level": "advanced",
+"minutes": 30.0
+},
+{
+"name": "Advanced - Pete Plan - Speed",
+"level": "advanced",
+"minutes": 32.5
+},
+{
+"name": "Advanced - Negative Split 2x12",
+"level": "advanced",
+"minutes": 33.0
+},
+{
+"name": "Advanced - Power Endurance - Gemini",
+"level": "advanced",
+"minutes": 33.0
+},
+{
+"name": "Advanced - 12x30s Max Effort",
+"level": "advanced",
+"minutes": 34.0
+},
+{
+"name": "Advanced - 10x90s On/Off",
+"level": "advanced",
+"minutes": 34.5
+},
+{
+"name": "Advanced - 5x5min Threshold",
+"level": "advanced",
+"minutes": 35.0
+},
+{
+"name": "Advanced - Balanced 10x2:30",
+"level": "advanced",
+"minutes": 35.5
+},
+{
+"name": "Advanced - Power Intervals - Medium",
+"level": "advanced",
+"minutes": 36.0
+},
+{
+"name": "Advanced - Pyramid - Medium",
+"level": "advanced",
+"minutes": 36.0
+},
+{
+"name": "Advanced - Race Pace - Medium",
+"level": "advanced",
+"minutes": 36.0
+},
+{
+"name": "Advanced - Power Bursts - Medium",
+"level": "advanced",
+"minutes": 36.0
+},
+{
+"name": "Advanced - Stroke Rate Wave",
+"level": "advanced",
+"minutes": 36.0
+},
+{
+"name": "Advanced - Ratings Ladder",
+"level": "advanced",
+"minutes": 38.0
+},
+{
+"name": "Advanced - Waterfall 12-10-8",
+"level": "advanced",
+"minutes": 40.0
+},
+{
+"name": "Advanced - Pete Plan - Long Intervals",
+"level": "advanced",
+"minutes": 41.0
+},
+{
+"name": "Advanced - Fat-Oxidation - Gemini",
+"level": "advanced",
+"minutes": 41.0
+},
+{
+"name": "Advanced - Pete Plan - AT",
+"level": "advanced",
+"minutes": 43.0
+},
+{
+"name": "Advanced - Ascending Ladder 1-2-3-4-5-4-3-2-1",
+"level": "advanced",
+"minutes": 43.0
+},
+{
+"name": "Advanced - Power Intervals - Long",
+"level": "advanced",
+"minutes": 46.0
+},
+{
+"name": "Advanced - Endurance - Long",
+"level": "advanced",
+"minutes": 46.0
+},
+{
+"name": "Advanced - Race Simulation - Long",
+"level": "advanced",
+"minutes": 46.0
+},
+{
+"name": "Advanced - Pyramid - Long",
+"level": "advanced",
+"minutes": 46.0
+},
+{
+"name": "Advanced - The Step-Up 40 - Gemini",
+"level": "advanced",
+"minutes": 46.0
+},
+{
+"name": "Advanced - 3x12min Threshold Build",
+"level": "advanced",
+"minutes": 46.0
+},
+{
+"name": "Advanced - Threshold 45 - Gemini",
+"level": "advanced",
+"minutes": 55.0
+},
+{
+"name": "Advanced - Endurance Hour",
+"level": "advanced",
+"minutes": 60.0
+},
+{
+"name": "Advanced - Marathon Prep",
+"level": "advanced",
+"minutes": 75.0
+}
+]

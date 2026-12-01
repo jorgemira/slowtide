@@ -1,10 +1,13 @@
 import gzip
 import io
 import json
+import os
 import sqlite3
+import subprocess
 import uuid
 import zipfile
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -13,7 +16,9 @@ from django.core.management import call_command
 from django.db import connection
 
 from tests.conftest import TODAY
-from tracker.models import Activity, Change, DayLog, Goal, Meal, PlanPhase, ProcessedOperation, WeightEntry
+from tracker.management.commands.update_workouts import seconds
+from tracker.models import Activity, Change, DayLog, Goal, Meal, PlanPhase, ProcessedOperation, SavedMeal, WeightEntry
+from tracker.services import workouts
 
 YESTERDAY = TODAY - timedelta(1)
 
@@ -412,3 +417,119 @@ def test_breakfasts_are_edited_per_phase_and_continue_in_maintenance(web):
     assert PlanPhase.objects.get().breakfasts == {"3": "Toast"}
     assert b'value="Toast"' in web.get(f"/plan/phase/{pk}/").content
     assert b"Had breakfast: Toast" in web.get("/").content
+
+
+# ── PyRow workouts and one-tap meals ────────────────────────────────────────
+
+ROW = "Beginner - Pete Plan - Week 1"
+
+
+def test_library_matches_pyrow_timing():
+    sections = [{"duration": 60, "repeats": 3, "rest_after": 30}, {"duration": 100, "rest_after": 20}, {"duration": 40}]
+    assert seconds(sections) == 180 + 60 + 120 + 40
+    assert len(workouts.library()) == 116
+    assert [len(items) for _, items in workouts.grouped()] == [18, 49, 49]
+
+
+def test_workout_fills_details_and_typed_minutes_win(act):
+    act("activity", kind="row", workout=ROW)
+    act("activity", kind="row", workout=ROW, minutes="7,5")
+    full, short = Activity.objects.order_by("pk")
+    assert (full.title, full.level, full.minutes) == (ROW, "beginner", workouts.library()[ROW].minutes)
+    assert short.minutes == 7.5
+
+
+def test_switching_workout_updates_minutes_unless_they_were_changed(act):
+    act("activity", kind="row", workout=ROW)
+    row = Activity.objects.get()
+    new = next(w for w in workouts.library().values() if w.level == "advanced" and w.minutes != row.minutes)
+    act("activity", pk=row.pk, kind="row", workout=new.name, minutes=f"{row.minutes:g}")
+    row.refresh_from_db()
+    assert (row.minutes, row.level) == (new.minutes, "advanced")
+    act("activity", pk=row.pk, kind="row", workout=ROW, minutes="3")
+    row.refresh_from_db()
+    assert row.minutes == 3
+
+
+def test_unknown_workout_is_refused_and_gym_ignores_it(act):
+    act("activity", kind="row", workout="Nope")
+    assert not Activity.objects.exists()
+    act("activity", kind="gym", workout=ROW, minutes="60")
+    assert Activity.objects.get().title == ""
+
+
+def test_recent_workouts_are_offered_again(act, web):
+    act("activity", YESTERDAY, kind="row", workout=ROW)
+    assert [w.name for w in web.get("/").context["recent_rows"]] == [ROW]
+
+
+def test_saved_meal_is_a_template_until_tapped(act, web, client, other):
+    web.post("/more/meals/", {"text": "Shake", "slot": "breakfast", "kcal": "100", "protein_g": "20,5"})
+    item = SavedMeal.objects.get()
+    assert not Meal.objects.exists()
+    assert b"Shake" in web.get("/").content
+    act("saved_meal", pk=item.pk)
+    assert (Meal.objects.get().kcal, Meal.objects.get().protein_g) == (100, 20.5)
+    web.post(f"/more/meals/{item.pk}/", {"text": "Shake", "slot": "breakfast", "kcal": "90"})
+    assert Meal.objects.get().kcal == 100
+    client.force_login(other)
+    assert client.get(f"/more/meals/{item.pk}/").status_code == 404
+    assert b"toast err" in act("saved_meal", pk=item.pk).content
+    assert Meal.objects.count() == 1
+
+
+def test_saved_meal_can_be_deleted_and_undone(web):
+    web.post("/more/meals/", {"text": "Shake", "slot": "snack"})
+    web.post(f"/more/meals/{SavedMeal.objects.get().pk}/", {"delete": "1"})
+    assert not SavedMeal.objects.exists()
+    web.post(f"/undo/{Change.objects.latest('pk').batch}/")
+    assert SavedMeal.objects.get().text == "Shake"
+    assert b"required" in web.post("/more/meals/", {"text": ""}).content
+
+
+# ── Off-site backup ─────────────────────────────────────────────────────────
+
+
+def test_offsite_status_is_visible(web, settings, tmp_path, clock):
+    settings.DATA_DIR = tmp_path
+    assert b"No off-site backup yet" in web.get("/more/").content
+    mark = tmp_path / "offsite-last-ok"
+    mark.write_text(str(int(datetime.now(UTC).timestamp())))
+    assert b"Last verified" in web.get("/more/").content
+    assert b"something is wrong" not in web.get("/more/").content
+    mark.write_text(str(int((datetime.now(UTC) - timedelta(days=4)).timestamp())))
+    assert b"something is wrong" in web.get("/more/").content
+
+
+@pytest.mark.parametrize(("fail", "ok"), [("", True), ("copy", False), ("check", False)])
+def test_offsite_script_only_reports_verified_uploads(tmp_path, fail, ok):
+    tools, data, log = tmp_path / "bin", tmp_path / "data", tmp_path / "log"
+    tools.mkdir()
+    (data / "backups").mkdir(parents=True)
+    (data / "backups" / "slowtide-20300101-000000.sqlite3.gz").write_text("x")
+    (tools / "age").write_text('#!/bin/sh\n: > "$4"\n')
+    (tools / "rclone").write_text(
+        f'#!/bin/sh\necho "$@" >> {log}\n[ "$1" = "{fail}" ] && exit 1\n'
+        '[ "$1" = lsf ] && for i in $(seq -w 1 62); do echo "slowtide-$i.sqlite3.gz.age"; done\nexit 0\n'
+    )
+    for tool in tools.iterdir():
+        tool.chmod(0o700)
+    env = {"PATH": f"{tools}:/usr/bin:/bin", "SLOWTIDE_DATA_DIR": str(data), "SLOWTIDE_AGE_RECIPIENT": "age1x"}
+    script = Path(__file__).parent.parent / "deploy" / "offsite.sh"
+    done = subprocess.run([script], env=env, capture_output=True)  # noqa: S603
+    assert (done.returncode == 0) is ok
+    assert (data / "offsite-last-ok").exists() is ok
+    deleted = [line for line in log.read_text().splitlines() if line.startswith("deletefile")]
+    assert len(deleted) == (2 if ok else 0)
+    assert not ok or deleted[-1].endswith("slowtide-01.sqlite3.gz.age")
+
+
+def test_offsite_script_refuses_an_old_backup(tmp_path):
+    (tmp_path / "backups").mkdir()
+    old = tmp_path / "backups" / "slowtide-20300101-000000.sqlite3.gz"
+    old.write_text("x")
+    os.utime(old, (0, 0))
+    script = Path(__file__).parent.parent / "deploy" / "offsite.sh"
+    env = {"PATH": "/usr/bin:/bin", "SLOWTIDE_DATA_DIR": str(tmp_path), "SLOWTIDE_AGE_RECIPIENT": "x"}
+    done = subprocess.run([script], env=env, capture_output=True)  # noqa: S603
+    assert b"26 hours" in done.stderr

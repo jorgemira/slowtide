@@ -2,7 +2,7 @@ from typing import Any
 
 from django import forms
 
-from tracker.models import Activity, DayLog, Goal, Meal, PlanPhase, Profile, WeightEntry
+from tracker.models import Activity, DayLog, Goal, Meal, PlanPhase, Profile, SavedMeal, WeightEntry
 from tracker.services.plan import WEEKDAYS
 
 
@@ -67,6 +67,14 @@ class MealForm(forms.ModelForm):
     class Meta:
         model = Meal
         fields = ["slot", "text", "quality", "size", "kcal", "protein_g", "favourite", "private"]
+
+
+class SavedMealForm(forms.ModelForm):
+    protein_g = CommaFloatField(required=False, label="Protein (g)")
+
+    class Meta:
+        model = SavedMeal
+        fields = ["text", "slot", "kcal", "protein_g"]
 
 
 class ActivityForm(forms.ModelForm):

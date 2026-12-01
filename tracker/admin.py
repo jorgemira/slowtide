@@ -9,6 +9,7 @@ for model in (
     models.WeightEntry,
     models.DayLog,
     models.Meal,
+    models.SavedMeal,
     models.Activity,
     models.Change,
 ):
