@@ -1,0 +1,3 @@
+{% extends "tracker/base.html" %}
+{% block title %}{{ day|date:"D j M" }} · Slowtide{% endblock %}
+{% block main %}<div class="soft" id="pending" hidden></div><div id="day" class="grid gap-[13px]" hx-target="#day" hx-swap="innerHTML">{% include "tracker/_day.html" %}</div>{% endblock %}

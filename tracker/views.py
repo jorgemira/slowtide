@@ -1,0 +1,679 @@
+import csv
+import io
+import json
+import uuid
+import zipfile
+from collections.abc import Callable
+from datetime import date, datetime, time, timedelta
+from itertools import pairwise
+from pathlib import Path
+from typing import Any
+
+from django.conf import settings
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.forms import ModelForm
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from accounts.models import User
+from tracker import forms
+from tracker.http import members, methods
+from tracker.models import Activity, Change, DayLog, Goal, Meal, PlanPhase, ProcessedOperation, Profile, WeightEntry
+from tracker.services import history, importers, overview
+from tracker.services.history import TRACKED, Recorder, UndoConflict
+from tracker.services.plan import Plan, clashes
+
+BLANK_LOOKBACK = 7
+MAX_BULK_DAYS = 62
+
+
+def person(request: HttpRequest) -> User:
+    assert isinstance(request.user, User)  # noqa: S101 - narrows the type; login_required guarantees it
+    return request.user
+
+
+def today() -> date:
+    return timezone.localdate()
+
+
+def parse_day(text: str) -> date:
+    try:
+        return date.fromisoformat(text)
+    except ValueError as exc:
+        raise Http404 from exc
+
+
+def own_or_new(model: Any, owner: User, day: date) -> Any:
+    return model.objects.filter(owner=owner, date=day).first() or model(owner=owner, date=day)
+
+
+# ── Day screen ──────────────────────────────────────────────────────────────
+
+
+def day_context(request: HttpRequest, day: date) -> dict[str, Any]:
+    owner, now = person(request), today()
+    monday = day - timedelta(day.weekday())
+    week = overview.days(owner, monday, monday + timedelta(6), now)
+    state = next(d for d in week if d.date == day)
+    context: dict[str, Any] = {
+        "state": state,
+        "week": week,
+        "day": day,
+        "today": now,
+        "is_today": day == now,
+        "prev": day - timedelta(1),
+        "next": day + timedelta(1),
+        "o": overview.build(owner, now),
+        "extras": forms.ExtrasForm(instance=state.log or DayLog()),
+        "op_id": uuid.uuid4(),
+        "kinds": Activity.Kind.choices,
+        "levels": Activity.Level.choices,
+        "slots": Meal.Slot.choices,
+        "qualities": Meal.Quality.choices,
+        "sizes": Meal.Size.choices,
+        "favourites": Meal.objects.filter(owner=owner, favourite=True).order_by("-pk")[:8],
+        "last_weight": WeightEntry.objects.filter(owner=owner, date__lte=day).last(),
+    }
+    if day == now:
+        yesterday = overview.days(owner, now - timedelta(1), now - timedelta(1), now)[0]
+        # You only know in the morning whether last night's fast held.
+        if timezone.localtime().hour < 12 and not (yesterday.log and yesterday.log.fast):
+            context["last_night"] = yesterday
+        dismissed = request.session.get("blank_dismissed", "")
+        start = now - timedelta(BLANK_LOOKBACK)
+        blanks = [
+            d.date
+            for d in overview.days(owner, start, now - timedelta(1), now)
+            if d.blank and d.date.isoformat() > dismissed
+        ]
+        if Change.objects.filter(owner=owner, at__date__lt=now).exists():
+            context["blanks"] = blanks
+    return context
+
+
+def day_response(
+    request: HttpRequest, day: date, toast: str = "", recorder: Recorder | None = None, error: str = ""
+) -> HttpResponse:
+    if not request.headers.get("HX-Request"):
+        if error:
+            return HttpResponse(error, status=422, content_type="text/plain")
+        return redirect("day", day=day.isoformat())
+    context = day_context(request, day) | {
+        "toast": error or toast,
+        "toast_error": bool(error),
+        "undo": recorder.batch if recorder and recorder.count else None,
+    }
+    return render(request, "tracker/_day.html", context)
+
+
+@members("GET")
+def today_view(request: HttpRequest) -> HttpResponse:
+    if not Goal.objects.filter(owner=person(request)).exists():
+        return redirect("plan")
+    return render(request, "tracker/day.html", day_context(request, today()))
+
+
+@members("GET")
+def day_view(request: HttpRequest, day: str) -> HttpResponse:
+    return render(request, "tracker/day.html", day_context(request, parse_day(day)))
+
+
+DayAction = Callable[[HttpRequest, date, User], tuple[str, Recorder]]
+ACTIONS: dict[str, DayAction] = {}
+
+
+def action(func: DayAction) -> DayAction:
+    ACTIONS[getattr(func, "__name__", "")] = func
+    return func
+
+
+def problem(exc: ValidationError) -> str:
+    return " ".join(exc.messages)
+
+
+@members("POST")
+def day_action(request: HttpRequest, day: str, name: str) -> HttpResponse:
+    """Every quick-log button lands here. An operation id makes offline replays idempotent."""
+    when, owner = parse_day(day), person(request)
+    handler = ACTIONS.get(name)
+    if handler is None:
+        raise Http404
+    if when > today():
+        return day_response(request, when, error="You can't log a day that hasn't happened yet.")
+    try:
+        op_id = uuid.UUID(request.POST["op_id"]) if request.POST.get("op_id") else None
+    except ValueError:
+        op_id = None
+    try:
+        with transaction.atomic():
+            if op_id:
+                _, fresh = ProcessedOperation.objects.get_or_create(owner=owner, op_id=op_id)
+                if not fresh:
+                    return day_response(request, when, "Already saved")
+            toast, recorder = handler(request, when, owner)
+    except ValidationError as exc:
+        return day_response(request, when, error=problem(exc))
+    except IntegrityError:
+        return day_response(request, when, error="That conflicted with another save. Please try again.")
+    # An offline entry for another day was replayed from this screen: stay on the screen's day.
+    return day_response(request, parse_day(request.POST.get("view") or day), toast, recorder)
+
+
+def save_form(recorder: Recorder, form: ModelForm) -> Any:
+    if not form.is_valid():
+        raise ValidationError(
+            [
+                f"{form.fields[f].label or f if f in form.fields else ''}: {e}".lstrip(": ")
+                for f, errors in form.errors.items()
+                for e in errors
+            ]
+        )
+    obj = form.save(commit=False)
+    recorder.save(obj)
+    return obj
+
+
+def choice(request: HttpRequest, allowed: list[str], field: str = "value") -> str:
+    value = request.POST.get(field, "")
+    if value not in allowed:
+        raise ValidationError("Unknown option.")
+    return value
+
+
+@action
+def weight(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    entry = own_or_new(WeightEntry, owner, day)
+    if not request.POST.get("kg", "").strip():
+        rec = Recorder(owner, f"Removed weight for {day:%d %b}")
+        if entry.pk:
+            rec.delete(entry)
+        return "Weight cleared", rec
+    rec = Recorder(owner, f"Weight for {day:%d %b}")
+    entry.source = "manual"
+    obj = save_form(rec, forms.WeightForm(request.POST, instance=entry))
+    return f"{obj.kg:g} kg saved", rec
+
+
+def set_log(request: HttpRequest, day: date, owner: User, field: str, options: list[str]) -> tuple[str, Recorder]:
+    value = choice(request, options)
+    log = own_or_new(DayLog, owner, day)
+    # Tapping the selected option again clears it back to unknown (but an offline replay never toggles).
+    setattr(log, field, "" if getattr(log, field) == value and request.headers.get("HX-Request") else value)
+    rec = Recorder(owner, f"{'Fast' if field == 'fast' else 'Food'} for {day:%d %b}")
+    rec.save(log)
+    return "Saved", rec
+
+
+@action
+def fast(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    return set_log(request, day, owner, "fast", DayLog.Fast.values)
+
+
+@action
+def ate(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    return set_log(request, day, owner, "ate", DayLog.Ate.values)
+
+
+@action
+def extras(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    rec = Recorder(owner, f"Details for {day:%d %b}")
+    save_form(rec, forms.ExtrasForm(request.POST, instance=own_or_new(DayLog, owner, day)))
+    return "Details saved", rec
+
+
+@action
+def activity(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    pk = request.POST.get("pk")
+    obj = find(Activity, owner, pk) if pk else Activity(owner=owner, date=day)
+    rec = Recorder(owner, f"Exercise for {day:%d %b}")
+    obj.source = "manual"
+    saved = save_form(rec, forms.ActivityForm(request.POST, instance=obj))
+    return f"{saved.get_kind_display()} saved", rec
+
+
+@action
+def gym(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    rec = Recorder(owner, f"Gym for {day:%d %b}")
+    if Activity.objects.filter(owner=owner, date=day, kind="gym").exists():
+        return "Gym is already logged", rec
+    rec.save(Activity(owner=owner, date=day, kind="gym", minutes=60))
+    return "Gym done", rec
+
+
+@action
+def meal(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    pk = request.POST.get("pk")
+    obj = find(Meal, owner, pk) if pk else Meal(owner=owner, date=day)
+    rec = Recorder(owner, f"Meal for {day:%d %b}")
+    obj.source = "manual"
+    save_form(rec, forms.MealForm(request.POST, instance=obj))
+    return "Meal saved", rec
+
+
+@action
+def repeat_meal(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    rec = Recorder(owner, f"Meal for {day:%d %b}")
+    rec.save(copy_of(find(Meal, owner, request.POST.get("pk")), day))
+    return "Meal added", rec
+
+
+@action
+def copy_meals(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    rec = Recorder(owner, f"Copied meals to {day:%d %b}")
+    for item in Meal.objects.filter(owner=owner, date=day - timedelta(1)):
+        rec.save(copy_of(item, day))
+    return (f"{rec.count} meals copied" if rec.count else "Nothing was logged the day before"), rec
+
+
+@action
+def remove(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    model = {"meal": Meal, "activity": Activity}.get(request.POST.get("model", ""))
+    if model is None:
+        raise ValidationError("Unknown record.")
+    rec = Recorder(owner, f"Removed {model._meta.verbose_name} on {day:%d %b}")
+    rec.delete(find(model, owner, request.POST.get("pk")))
+    return "Removed", rec
+
+
+@action
+def as_planned(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    rec = Recorder(owner, f"{day:%d %b} as planned")
+    apply_planned(rec, owner, day)
+    return ("Logged as planned" if rec.count else "Nothing new to log"), rec
+
+
+def apply_planned(rec: Recorder, owner: User, day: date) -> None:
+    """Fill only what is unknown; an explicit answer is never overwritten."""
+    planned = Plan(owner).on(day)
+    log = own_or_new(DayLog, owner, day)
+    if planned.fast and not log.fast:
+        log.fast = DayLog.Fast.YES
+    if not log.ate:
+        log.ate = DayLog.Ate.NORMAL
+    rec.save(log)
+    if planned.gym and not Activity.objects.filter(owner=owner, date=day, kind="gym").exists():
+        rec.save(Activity(owner=owner, date=day, kind="gym", minutes=60))
+
+
+def find(model: Any, owner: User, pk: str | None) -> Any:
+    obj = model.objects.filter(owner=owner, pk=pk).first() if pk and pk.isdigit() else None
+    if obj is None:
+        raise ValidationError("That record no longer exists.")
+    return obj
+
+
+def copy_of(source: Meal, day: date) -> Meal:
+    return Meal(
+        owner=source.owner,
+        date=day,
+        slot=source.slot,
+        text=source.text,
+        quality=source.quality,
+        size=source.size,
+        kcal=source.kcal,
+        protein_g=source.protein_g,
+        private=source.private,
+    )
+
+
+@members("POST")
+def dismiss_blanks(request: HttpRequest) -> HttpResponse:
+    request.session["blank_dismissed"] = (today() - timedelta(1)).isoformat()
+    return day_response(request, today())
+
+
+@members("POST")
+def undo_view(request: HttpRequest, batch: uuid.UUID) -> HttpResponse:
+    try:
+        text, error = f"Undone: {history.undo(person(request), batch)}", False
+    except UndoConflict as exc:
+        text, error = str(exc), True
+    if request.headers.get("HX-Request"):
+        day = parse_day(request.POST.get("view") or today().isoformat())
+        return day_response(request, day, "" if error else text, error=text if error else "")
+    (messages.error if error else messages.success)(request, text)
+    return redirect("history")
+
+
+# ── Calendar ────────────────────────────────────────────────────────────────
+
+
+@members("GET")
+def calendar_view(request: HttpRequest, month: str = "") -> HttpResponse:
+    try:
+        first = datetime.strptime(month, "%Y-%m").date() if month else today().replace(day=1)
+        previous, following = (first - timedelta(1)).replace(day=1), (first + timedelta(32)).replace(day=1)
+        start = first - timedelta(first.weekday())
+        end = following - timedelta(1)
+        end += timedelta(6 - end.weekday())
+    except (ValueError, OverflowError) as exc:
+        raise Http404 from exc
+    context = {
+        "days": overview.days(person(request), start, end, today()),
+        "first": first,
+        "today": today(),
+        "prev": previous,
+        "next": following,
+    }
+    return render(request, "tracker/calendar.html", context)
+
+
+@members("GET")
+def go_view(request: HttpRequest) -> HttpResponse:
+    return redirect("day", day=parse_day(request.GET.get("day", "")).isoformat())
+
+
+BULK = {"fasted", "not_fasted", "gym", "light", "normal", "heavy", "planned"}
+
+
+@members("POST")
+def bulk_view(request: HttpRequest) -> HttpResponse:
+    owner, what = person(request), request.POST.get("what", "")
+    days = sorted({parse_day(d) for d in request.POST.getlist("days")})
+    back = redirect("calendar_month", month=request.POST.get("month") or f"{today():%Y-%m}")
+    if what not in BULK or not days or len(days) > MAX_BULK_DAYS or days[-1] > today():
+        messages.error(request, "Pick some past days and an action.")
+        return back
+    rec = Recorder(owner, f"{what.replace('_', ' ').capitalize()} on {len(days)} days")
+    with transaction.atomic():
+        for day in days:
+            if what == "planned":
+                apply_planned(rec, owner, day)
+            elif what == "gym":
+                if not Activity.objects.filter(owner=owner, date=day, kind="gym").exists():
+                    rec.save(Activity(owner=owner, date=day, kind="gym", minutes=60))
+            else:
+                log = own_or_new(DayLog, owner, day)
+                if what in DayLog.Ate.values:
+                    log.ate = what
+                else:
+                    log.fast = DayLog.Fast.YES if what == "fasted" else DayLog.Fast.NO
+                rec.save(log)
+    messages.success(request, f"{rec.label}: {rec.count} changes", extra_tags=str(rec.batch) if rec.count else "")
+    return back
+
+
+# ── Trends ──────────────────────────────────────────────────────────────────
+
+
+@members("GET")
+def trends_view(request: HttpRequest) -> HttpResponse:
+    owner, now = person(request), today()
+    monday = now - timedelta(now.weekday())
+    start = monday - timedelta(weeks=11)
+    states = overview.days(owner, start, monday + timedelta(6), now)
+    weeks = []
+    for n in range(0, len(states), 7):
+        chunk = states[n : n + 7]
+        acts = [a for d in chunk for a in d.activities]
+        # Last night's fast is still open today, so it only counts once answered.
+        planned = [d for d in chunk if d.planned_fast and (d.date < now or d.fasted)]
+        answered = [d for d in planned if d.log and d.log.fast]
+        weeks.append(
+            {
+                "start": chunk[0].date,
+                "gym": sum(a.kind == "gym" for a in acts),
+                "row": round(sum(a.minutes or 0 for a in acts if a.kind == "row")),
+                "gym_min": round(sum(a.minutes or 0 for a in acts if a.kind == "gym")),
+                "other": round(sum(a.minutes or 0 for a in acts if a.kind not in ("gym", "row"))),
+                "fasts": sum(d.fasted for d in chunk),
+                "planned": len(planned),
+                "answered": len(answered),
+            }
+        )
+    logged = sum(not d.blank for d in states if d.date <= now)
+    total = sum(d.date <= now for d in states)
+    o = overview.build(owner, now)
+    return render(
+        request,
+        "tracker/trends.html",
+        {
+            "o": o,
+            "ranges": [(30, "30 days"), (90, "90 days"), (365, "Year"), (0, "All")],
+            "weeks": weeks[::-1],
+            "today": now,
+            "logged": logged,
+            "total": total,
+            "heat": states,
+            "recent": list(zip(o.weights, [v for _, v in o.trend], strict=True))[-30:][::-1],
+        },
+    )
+
+
+@members("GET")
+def chart_data(request: HttpRequest) -> JsonResponse:
+    owner, now = person(request), today()
+    o = overview.build(owner, now)
+    try:
+        span = int(request.GET.get("days", "90"))
+    except ValueError:
+        span = 90
+    since = now - timedelta(span) if 0 < span <= 3650 else date.min
+    until = o.goal.target_date if o.goal and request.GET.get("future") == "1" else now
+    ahead = None
+    if o.fit and until > now:
+        plan, span_days = Plan(owner), (until - now).days
+        steps = [now + timedelta(n) for n in range(0, span_days, 3)] + [until]
+        ahead = [(d, *o.fit.at(d, plan.active_days(now, d))) for d in steps]
+
+    def cut(points):
+        return [(d.isoformat(), v) for d, v in points if since <= d <= until]
+
+    monday = now - timedelta(now.weekday())
+    week_minutes = {monday - timedelta(weeks=n): [0.0, 0.0, 0.0] for n in range(11, -1, -1)}
+    for a in Activity.objects.filter(owner=owner, date__gte=min(week_minutes), minutes__isnull=False):
+        bucket = week_minutes.get(a.date - timedelta(a.date.weekday()))
+        if bucket:
+            bucket[{"row": 0, "gym": 1}.get(a.kind, 2)] += a.minutes or 0
+    return JsonResponse(
+        {
+            "weights": cut(o.weights),
+            "trend": cut(o.trend),
+            "path": cut(o.path),
+            "ahead": [(d.isoformat(), mid, low, high) for d, mid, low, high in ahead] if ahead else [],
+            "target": o.goal.target_kg if o.goal else None,
+            "weeks": [(d.isoformat(), *(round(v) for v in values)) for d, values in week_minutes.items()],
+        }
+    )
+
+
+# ── Plan ────────────────────────────────────────────────────────────────────
+
+
+@members("GET", "POST")
+def plan_view(request: HttpRequest) -> HttpResponse:
+    owner = person(request)
+    goal = Goal.objects.filter(owner=owner).first() or Goal(owner=owner)
+    profile = Profile.objects.filter(owner=owner).first() or Profile(owner=owner)
+    new = not goal.pk
+    which = request.POST.get("form")
+    goal_form = forms.GoalForm(request.POST if which == "goal" else None, instance=goal, prefix="g")
+    profile_form = forms.ProfileForm(request.POST if which == "profile" else None, instance=profile, prefix="p")
+    if request.method == "POST":
+        form = goal_form if which == "goal" else profile_form
+        if form.is_valid():
+            rec = Recorder(owner, "Goal" if which == "goal" else "Profile")
+            rec.save(form.save(commit=False))
+            messages.success(request, "Saved", extra_tags=str(rec.batch) if rec.count else "")
+            return redirect("plan")
+    phases = list(PlanPhase.objects.filter(owner=owner))
+    current = Plan(owner).phase(today())
+    return render(
+        request,
+        "tracker/plan.html",
+        {
+            "goal_form": goal_form,
+            "profile_form": profile_form,
+            "new": new,
+            "o": overview.build(owner, today()),
+            "phases": [(p, clashes(p), bool(current and p.pk == current.pk)) for p in phases],
+        },
+    )
+
+
+@members("GET", "POST")
+def phase_view(request: HttpRequest, pk: int | None = None) -> HttpResponse:
+    owner = person(request)
+    phase = get_object_or_404(PlanPhase, pk=pk, owner=owner) if pk else PlanPhase(owner=owner)
+    form = forms.PhaseForm(request.POST or None, instance=phase)
+    if request.method == "POST":
+        rec = Recorder(owner, f"Plan phase {phase.name or request.POST.get('name', '')}")
+        if request.POST.get("delete") and phase.pk:
+            rec.delete(phase)
+        elif form.is_valid():
+            try:
+                rec.save(form.save(commit=False))
+            except ValidationError:
+                form.add_error("start_date", "Another phase already starts that day.")
+        if form.is_bound and rec.count == 0 and form.errors:
+            return render(request, "tracker/phase.html", {"form": form, "phase": phase})
+        messages.success(request, "Plan saved", extra_tags=str(rec.batch) if rec.count else "")
+        for day in clashes(phase) if not request.POST.get("delete") else []:
+            messages.warning(request, f"{day} has both a fast and gym. Is that intended?")
+        return redirect("plan")
+    return render(request, "tracker/phase.html", {"form": form, "phase": phase})
+
+
+# ── Data: import, export, history ───────────────────────────────────────────
+
+
+@members("GET", "POST")
+def import_view(request: HttpRequest) -> HttpResponse:
+    owner = person(request)
+    context: dict[str, Any] = {"form": forms.ImportForm()}
+    if request.method != "POST":
+        return render(request, "tracker/import.html", context)
+    if request.POST.get("confirm"):
+        rows = request.session.pop("import_rows", [])
+        replace = bool(request.POST.get("replace"))
+        rec = Recorder(owner, f"Imported {len(rows)} weights")
+        with transaction.atomic():
+            for text, kg in rows:
+                entry = own_or_new(WeightEntry, owner, date.fromisoformat(text))
+                # What was typed by hand always beats a file unless replacing was asked for.
+                if entry.pk and (entry.kg == kg or not (replace or entry.source == "import")):
+                    continue
+                entry.kg, entry.source = kg, "import"
+                rec.save(entry)
+        messages.success(request, f"{rec.count} weights imported", extra_tags=str(rec.batch) if rec.count else "")
+        return redirect("trends")
+    form = forms.ImportForm(request.POST, request.FILES)
+    upload = request.FILES.get("file")
+    if not form.is_valid() or upload is None or (upload.size or 0) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+        messages.error(request, "Choose a file of up to 20 MB.")
+        return redirect("import")
+    try:
+        parsed = importers.parse(upload.read(), form.cleaned_data["order"] or "auto")
+    except importers.ImportProblem as exc:
+        messages.error(request, str(exc))
+        return redirect("import")
+    rows = [(d, kg) for d, kg in parsed.rows if d <= today()]
+    existing = dict(WeightEntry.objects.filter(owner=owner).values_list("date", "kg"))
+    request.session["import_rows"] = [(d.isoformat(), kg) for d, kg in rows]
+    context |= {
+        "rows": rows,
+        "parsed": parsed,
+        "first_rows": rows[:5],
+        "last_rows": rows[-5:],
+        "new": sum(d not in existing for d, _ in rows),
+        "same": sum(existing.get(d) == kg for d, kg in rows),
+        "different": sum(d in existing and existing[d] != kg for d, kg in rows),
+        "jumps": [(a, b) for a, b in pairwise(rows) if abs(a[1] - b[1]) > 4 and (b[0] - a[0]).days <= 7][:5],
+    }
+    return render(request, "tracker/import.html", context)
+
+
+def csv_safe(value: Any) -> Any:
+    """Stop spreadsheets from running text that looks like a formula."""
+    return "'" + value if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+@members("GET")
+def export_view(request: HttpRequest) -> HttpResponse:
+    owner, buffer, everything = person(request), io.BytesIO(), {}
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, model in TRACKED.items():
+            rows = list(model._default_manager.filter(owner=owner).values())
+            for row in rows:
+                row.pop("owner_id")
+            everything[name] = rows
+            text = io.StringIO()
+            if rows:
+                writer = csv.DictWriter(text, rows[0])
+                writer.writeheader()
+                writer.writerows({k: csv_safe(v) for k, v in row.items()} for row in rows)
+            archive.writestr(f"{name}.csv", text.getvalue())
+        archive.writestr("slowtide.json", json.dumps(everything, default=_json, indent=1, ensure_ascii=False))
+    response = HttpResponse(buffer.getvalue(), content_type="application/zip")
+    response["Content-Disposition"] = f'attachment; filename="slowtide-{today()}.zip"'
+    return response
+
+
+def _json(value: Any) -> str:
+    if isinstance(value, (date, time)):
+        return value.isoformat()
+    raise TypeError(type(value))
+
+
+@members("GET")
+def history_view(request: HttpRequest) -> HttpResponse:
+    batches: dict[uuid.UUID, dict[str, Any]] = {}
+    for c in Change.objects.filter(owner=person(request))[:400]:
+        item = batches.setdefault(c.batch, {"label": c.label, "at": c.at, "undone": c.undone, "count": 0})
+        item["count"] += 1
+    return render(request, "tracker/history.html", {"batches": list(batches.items())[:60]})
+
+
+@members("GET")
+def more_view(request: HttpRequest) -> HttpResponse:
+    return render(request, "tracker/more.html")
+
+
+# ── PWA ─────────────────────────────────────────────────────────────────────
+
+
+@methods("GET")
+def manifest(request: HttpRequest) -> JsonResponse:
+    icons = [
+        {
+            "src": f"{settings.STATIC_URL}tracker/icon-{n}.png",
+            "sizes": f"{n}x{n}",
+            "type": "image/png",
+            "purpose": purpose,
+        }
+        for n in (192, 512)
+        for purpose in ("any", "maskable")
+    ]
+    return JsonResponse(
+        {
+            "name": "Slowtide",
+            "short_name": "Slowtide",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": "#06151c",
+            "theme_color": "#06151c",
+            "icons": icons,
+        },
+        content_type="application/manifest+json",
+    )
+
+
+@methods("GET")
+def service_worker(request: HttpRequest) -> HttpResponse:
+    source = Path(__file__).parent / "static" / "tracker" / "sw.js"
+    response = HttpResponse(source.read_text(), content_type="text/javascript")
+    response["Cache-Control"] = "no-cache"
+    return response
+
+
+@methods("GET")
+def session_check(request: HttpRequest) -> JsonResponse:
+    """Gives the offline queue a fresh CSRF token, or a clear 401 so it keeps its entries."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "login"}, status=401)
+    return JsonResponse({"csrf": get_token(request), "user": person(request).pk})

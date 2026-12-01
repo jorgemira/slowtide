@@ -1,0 +1,1 @@
+<form class="seg" data-log hx-post="{% url 'day_action' on name %}" hx-target="#day"><input type="hidden" name="view" value="{{ day|date:'Y-m-d' }}">{% csrf_token %}

@@ -1,0 +1,2 @@
+{% extends "tracker/base.html" %}{% block title %}History · Slowtide{% endblock %}
+{% block main %}<h1>Edit history</h1><section class="card">{% for id, b in batches %}<div class="item"><div>{{ b.label }}<div class="soft">{{ b.at|date:"D j M H:i" }}</div></div>{% if b.undone %}<span class="soft">undone</span>{% else %}<form method="post" action="{% url 'undo' id %}">{% csrf_token %}<button class="btn small">Undo</button></form>{% endif %}</div>{% empty %}<p class="soft">Every change you make will be listed here.</p>{% endfor %}</section>{% endblock %}

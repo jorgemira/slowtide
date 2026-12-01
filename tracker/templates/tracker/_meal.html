@@ -1,0 +1,8 @@
+<form class="grid gap-3" data-log hx-post="{% url 'day_action' on 'meal' %}" hx-target="#day">{% csrf_token %}{% if m %}<input type="hidden" name="pk" value="{{ m.pk }}">{% endif %}
+<div class="chips">{% for v, l in slots %}<label class="pick"><input type="radio" name="slot" value="{{ v }}" required{% if m.slot == v or not m and v == 'lunch' %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+<input name="text" maxlength="500" value="{{ m.text|default_if_none:'' }}" placeholder="Lentils, 2 eggs, a beer (optional)" aria-label="What you ate">
+<div class="chips">{% for v, l in qualities %}<label class="pick"><input type="radio" name="quality" value="{{ v }}"{% if m.quality == v %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+<div class="chips">{% for v, l in sizes %}<label class="pick"><input type="radio" name="size" value="{{ v }}"{% if m.size == v %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+<div class="grid2"><input name="kcal" inputmode="numeric" placeholder="kcal" aria-label="Calories" value="{{ m.kcal|default_if_none:'' }}"><input name="protein_g" inputmode="decimal" placeholder="Protein g" aria-label="Protein grams" value="{{ m.protein_g|default_if_none:'' }}"></div>
+<label class="row"><input type="checkbox" name="favourite"{% if m.favourite %} checked{% endif %}> Favourite, for one-tap logging</label><label class="row"><input type="checkbox" name="private"{% if m.private %} checked{% endif %}> Private, never sent to AI</label>
+<button class="btn main">Save meal</button></form>

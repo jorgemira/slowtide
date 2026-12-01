@@ -1,0 +1,3 @@
+{% extends "tracker/base.html" %}{% block title %}More · Slowtide{% endblock %}
+{% block main %}<h1>More</h1><div class="soft" id="pending" hidden></div><section class="card"><a class="btn" href="{% url 'import' %}">Import weight history</a><a class="btn" href="{% url 'history' %}">Edit history and undo</a><a class="btn" href="{% url 'export' %}">Download all my data</a></section>
+<form class="card" method="post" action="{% url 'logout' %}" data-logout>{% csrf_token %}<button class="btn ghost">Sign out</button></form>{% endblock %}
