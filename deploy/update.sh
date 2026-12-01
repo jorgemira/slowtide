@@ -8,6 +8,10 @@ pin=$(sed -n 's/^django==\([0-9]*\.[0-9]*\)\..*/\1/p' "$root/app/deploy/requirem
 [ -n "$pin" ] || { echo "no Django pin" >&2; exit 1; }
 have=$("$root/venv/bin/python" -I -c 'import django; print(django.get_version())')
 report=$(mktemp); trap 'rm -f "$report"' EXIT
+# Remove old virtualenvs, keeping the newest three and whichever is in use.
+find "$root/venvs" -mindepth 1 -maxdepth 1 -type d | sort -r | tail -n +4 | while IFS= read -r dir; do
+    [ "$dir" = "$(readlink "$root/venv")" ] || rm -rf "$dir"
+done
 "$root/audit/bin/pip" install --disable-pip-version-check -q --dry-run --ignore-installed --no-deps --only-binary :all: \
     --report "$report" "django~=$pin.0"
 want=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["install"][0]["metadata"]["version"])' "$report")
@@ -27,12 +31,13 @@ try() {
 try "$new/bin/python" manage.py check
 try "$new/bin/python" manage.py migrate --check
 ln -sfn "$new" "$root/venv"
-systemctl restart slowtide
+"$root/app/deploy/restart.sh"
 if "$root/app/deploy/healthy.sh"; then
     echo "Django updated from $have to $want"
 else
     ln -sfn "$old" "$root/venv"
-    systemctl restart slowtide
+    "$root/app/deploy/restart.sh"
+    "$root/app/deploy/healthy.sh" || echo "and the old version does not answer either" >&2
     echo "Django $want did not work; back on $have" >&2
     exit 1
 fi

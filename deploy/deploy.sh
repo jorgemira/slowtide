@@ -18,9 +18,11 @@ SLOWTIDE_BUILD=1 SLOWTIDE_DATA_DIR=$(mktemp -d) "$root/venv/bin/python" manage.p
 /usr/local/sbin/slowtide-manage migrate -v0
 install -m 644 deploy/units/* /etc/systemd/system/
 systemctl daemon-reload
-systemctl restart slowtide
+deploy/restart.sh
 if ! deploy/healthy.sh; then
-    git checkout -q --detach "$before"; ln -sfn "$oldvenv" "$root/venv"; systemctl restart slowtide
+    git checkout -q --detach "$before"; ln -sfn "$oldvenv" "$root/venv"
+    install -m 644 deploy/units/* /etc/systemd/system/; systemctl daemon-reload
+    systemctl reset-failed slowtide || true; systemctl restart slowtide || true
     echo "did not answer; back on $before (the database keeps the new migrations)" >&2
     exit 1
 fi
