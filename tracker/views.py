@@ -27,6 +27,7 @@ from tracker.models import (
     Change,
     DayLog,
     Goal,
+    Marker,
     Meal,
     PlanPhase,
     ProcessedOperation,
@@ -495,6 +496,7 @@ def trends_view(request: HttpRequest) -> HttpResponse:
         "tracker/trends.html",
         {
             "o": o,
+            "markers": Marker.objects.filter(owner=owner),
             "ranges": [(30, "30 days"), (90, "90 days"), (365, "Year"), (0, "All")],
             "weeks": weeks[::-1],
             "today": now,
@@ -525,6 +527,7 @@ def chart_data(request: HttpRequest) -> JsonResponse:
     def cut(points):
         return [(d.isoformat(), v) for d, v in points if since <= d <= until]
 
+    markers = [m for m in Marker.objects.filter(owner=owner) if since <= m.date <= until]
     monday = now - timedelta(now.weekday())
     week_minutes = {monday - timedelta(weeks=n): [0.0, 0.0, 0.0] for n in range(11, -1, -1)}
     for a in Activity.objects.filter(owner=owner, date__gte=min(week_minutes), minutes__isnull=False):
@@ -536,6 +539,7 @@ def chart_data(request: HttpRequest) -> JsonResponse:
             "weights": cut(o.weights),
             "trend": cut(o.trend),
             "path": cut(o.path),
+            "markers": [(m.date.isoformat(), m.label) for m in markers],
             "ahead": [(d.isoformat(), mid, low, high) for d, mid, low, high in ahead] if ahead else [],
             "target": o.goal.target_kg if o.goal else None,
             "weeks": [(d.isoformat(), *(round(v) for v in values)) for d, values in week_minutes.items()],
@@ -711,6 +715,24 @@ def saved_meals_view(request: HttpRequest, pk: int | None = None) -> HttpRespons
             return redirect("saved_meals")
     context = {"form": form, "item": item, "items": SavedMeal.objects.filter(owner=owner)}
     return render(request, "tracker/saved_meals.html", context)
+
+
+@members("GET", "POST")
+def markers_view(request: HttpRequest, pk: int | None = None) -> HttpResponse:
+    owner = person(request)
+    item = get_object_or_404(Marker, pk=pk, owner=owner) if pk else Marker(owner=owner)
+    form = forms.MarkerForm(request.POST or None, instance=item)
+    if request.method == "POST":
+        rec = Recorder(owner, "Chart marker")
+        if request.POST.get("delete") and item.pk:
+            rec.delete(item)
+        elif form.is_valid():
+            rec.save(form.save(commit=False))
+        if rec.count or not form.errors:
+            messages.success(request, "Saved", extra_tags=str(rec.batch) if rec.count else "")
+            return redirect("markers")
+    context = {"form": form, "item": item, "items": Marker.objects.filter(owner=owner)}
+    return render(request, "tracker/markers.html", context)
 
 
 # ── PWA ─────────────────────────────────────────────────────────────────────

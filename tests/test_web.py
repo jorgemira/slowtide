@@ -17,7 +17,18 @@ from django.db import connection
 
 from tests.conftest import TODAY
 from tracker.management.commands.update_workouts import seconds
-from tracker.models import Activity, Change, DayLog, Goal, Meal, PlanPhase, ProcessedOperation, SavedMeal, WeightEntry
+from tracker.models import (
+    Activity,
+    Change,
+    DayLog,
+    Goal,
+    Marker,
+    Meal,
+    PlanPhase,
+    ProcessedOperation,
+    SavedMeal,
+    WeightEntry,
+)
 from tracker.services import workouts
 
 YESTERDAY = TODAY - timedelta(1)
@@ -533,3 +544,15 @@ def test_offsite_script_refuses_an_old_backup(tmp_path):
     env = {"PATH": "/usr/bin:/bin", "SLOWTIDE_DATA_DIR": str(tmp_path), "SLOWTIDE_AGE_RECIPIENT": "x"}
     done = subprocess.run([script], env=env, capture_output=True)  # noqa: S603
     assert b"26 hours" in done.stderr
+
+
+def test_markers_appear_on_the_chart_and_belong_to_their_owner(web, client, other):
+    web.post("/trends/markers/", {"date": "2030-05-02", "label": "New shoes"})
+    assert web.get("/trends/data/").json()["markers"] == [["2030-05-02", "New shoes"]]
+    assert b"New shoes" in web.get("/trends/").content
+    pk = Marker.objects.get().pk
+    web.post(f"/trends/markers/{pk}/", {"date": "2030-01-02", "label": "Old"})
+    assert web.get("/trends/data/?days=30").json()["markers"] == []
+    client.force_login(other)
+    assert client.get(f"/trends/markers/{pk}/").status_code == 404
+    assert client.get("/trends/data/").json()["markers"] == []

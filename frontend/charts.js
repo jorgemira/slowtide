@@ -1,8 +1,8 @@
 import * as echarts from "echarts/core";
 import { BarChart, LineChart, ScatterChart } from "echarts/charts";
-import { GridComponent, TooltipComponent } from "echarts/components";
+import { GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
-echarts.use([BarChart, LineChart, ScatterChart, GridComponent, TooltipComponent, SVGRenderer]);
+echarts.use([BarChart, LineChart, ScatterChart, GridComponent, MarkLineComponent, TooltipComponent, SVGRenderer]);
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const line = document.querySelector("#weight-chart"), bars = document.querySelector("#week-chart");
@@ -42,6 +42,10 @@ function draw() {
     { name: "Plan", type: "line", data: data.path, showSymbol: false, lineStyle: { width: 2, color: s2 }, itemStyle: { color: s2 } },
     { name: "Trend", type: "line", data: data.trend, showSymbol: false, lineStyle: { width: 2, color: s3 }, itemStyle: { color: s3 } },
   ];
+  series[2].markLine = {
+    symbol: "none", silent: true, lineStyle: { color: soft, width: 1, type: "dashed" },
+    data: data.markers.map(([d, label]) => ({ xAxis: d, label: { formatter: () => label, color: css("--ink"), position: "insideEndTop", fontSize: 12 } })),
+  };
   if (data.ahead.length) {
     const band = { type: "line", stack: "band", showSymbol: false, lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } };
     series.push({ ...band, name: "_low", data: data.ahead.map(([d, , low]) => [d, low]) },

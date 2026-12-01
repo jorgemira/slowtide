@@ -10,6 +10,7 @@ for model in (
     models.DayLog,
     models.Meal,
     models.SavedMeal,
+    models.Marker,
     models.Activity,
     models.Change,
 ):

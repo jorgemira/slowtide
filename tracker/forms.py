@@ -2,7 +2,7 @@ from typing import Any
 
 from django import forms
 
-from tracker.models import Activity, DayLog, Goal, Meal, PlanPhase, Profile, SavedMeal, WeightEntry
+from tracker.models import Activity, DayLog, Goal, Marker, Meal, PlanPhase, Profile, SavedMeal, WeightEntry
 from tracker.services.plan import WEEKDAYS
 
 
@@ -75,6 +75,13 @@ class SavedMealForm(forms.ModelForm):
     class Meta:
         model = SavedMeal
         fields = ["text", "slot", "kcal", "protein_g"]
+
+
+class MarkerForm(forms.ModelForm):
+    class Meta:
+        model = Marker
+        fields = ["date", "label"]
+        widgets = {"date": DateInput()}
 
 
 class ActivityForm(forms.ModelForm):

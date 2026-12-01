@@ -78,6 +78,19 @@ class PlanPhase(Owned):
         return self.name
 
 
+class Marker(Owned):
+    """Something that explains the numbers, such as a trip or a new supplement. Shown on the weight chart."""
+
+    date = models.DateField()
+    label = models.CharField(max_length=40)
+
+    class Meta:
+        ordering = ["date", "pk"]
+
+    def __str__(self) -> str:
+        return self.label
+
+
 class WeightEntry(Owned):
     date = models.DateField()
     kg = models.FloatField(validators=[MinValueValidator(30), MaxValueValidator(350)])

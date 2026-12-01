@@ -1,0 +1,3 @@
+{% extends "tracker/base.html" %}{% block title %}Markers · Slowtide{% endblock %}
+{% block main %}<h1>{% if item.pk %}Edit marker{% else %}Add a marker{% endif %}</h1><p class="soft">It appears as a line on the weight chart.</p>
+<form class="card" method="post">{% csrf_token %}{% include "tracker/_fields.html" %}<button class="btn main">Save</button>{% if item.pk %}<button class="btn ghost" name="delete" value="1" formnovalidate>Delete</button>{% endif %}</form>{% endblock %}

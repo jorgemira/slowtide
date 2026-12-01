@@ -8,11 +8,32 @@ from django.core import serializers
 from django.db import transaction
 
 from accounts.models import User
-from tracker.models import Activity, Change, DayLog, Goal, Meal, Owned, PlanPhase, Profile, SavedMeal, WeightEntry
+from tracker.models import (
+    Activity,
+    Change,
+    DayLog,
+    Goal,
+    Marker,
+    Meal,
+    Owned,
+    PlanPhase,
+    Profile,
+    SavedMeal,
+    WeightEntry,
+)
 
-TRACKED: dict[str, type[Owned]] = {
-    m._meta.model_name or "": m for m in (Profile, Goal, PlanPhase, WeightEntry, DayLog, Meal, Activity, SavedMeal)
-}
+_MODELS: tuple[type[Owned], ...] = (
+    Profile,
+    Goal,
+    PlanPhase,
+    WeightEntry,
+    DayLog,
+    Meal,
+    Activity,
+    SavedMeal,
+    Marker,
+)
+TRACKED: dict[str, type[Owned]] = {m._meta.model_name or "": m for m in _MODELS}
 
 
 class UndoConflict(Exception):
