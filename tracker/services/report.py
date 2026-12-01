@@ -31,6 +31,7 @@ class Report:
     fasts_unknown: int
     gym: int
     gym_planned: int
+    gym_known: bool
     rows: int
     row_days: int
     row_minutes: int
@@ -73,7 +74,9 @@ def build(owner: User, monday: date) -> Report:
         fasts_planned=len(planned),
         fasts_unknown=sum(not (d.log and d.log.fast) for d in planned),
         gym=sum(a.kind == "gym" for a in acts),
-        gym_planned=sum(d.planned_gym for d in week),
+        # Without any training logged that week, the classes are unknown rather than missed.
+        gym_planned=sum(d.planned_gym for d in week) if acts else 0,
+        gym_known=bool(acts),
         rows=sum(a.kind == "row" for a in acts),
         row_days=sum(d.row_done for d in week),
         row_minutes=round(sum(a.minutes or 0 for a in acts if a.kind == "row")),
@@ -170,13 +173,20 @@ def _load(owner: User, r: Report) -> Suggestion | None:
     )
 
 
+def _kept(day: overview.DayState) -> bool:
+    """Something other than an imported weight was recorded."""
+    return bool(day.log or day.meals or day.activities)
+
+
 def _slipped(owner: User, r: Report) -> Suggestion | None:
-    """Two weeks in a row with logged days but under half the planned classes."""
+    """Two weeks in a row of logged training but under half the planned classes."""
     for start in (r.start, r.start - timedelta(7)):
         week = overview.days(owner, start, start + timedelta(6), r.end)
         planned = sum(d.planned_gym for d in week)
         done = sum(d.gym_done for d in week)
-        if planned < 2 or done * 2 >= planned or sum(not d.blank for d in week) < 4:
+        # Weigh-ins alone say nothing about the gym: only judge weeks in which training was being logged.
+        training_logged = any(d.activities for d in week)
+        if not training_logged or planned < 2 or done * 2 >= planned or sum(_kept(d) for d in week) < 4:
             return None
     return Suggestion(
         "If the gym days don't fit at the moment, plan fewer of them.",

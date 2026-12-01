@@ -320,3 +320,23 @@ def test_tone(busy, phrase):
     rows(busy, effort=9)
     text = " ".join(f"{s.text} {s.why}" for s in report.build(busy, MONDAY + timedelta(7)).suggestions)
     assert phrase not in text.lower()
+
+
+def test_weighins_alone_never_mean_the_gym_was_skipped(user):
+    for n in range(28):
+        WeightEntry.objects.create(owner=user, date=TODAY - timedelta(n), kg=70, source="import")
+    r = report.build(user, MONDAY)
+    assert (r.gym_planned, r.gym_known) == (0, False)
+    assert not any("gym" in s.text for s in r.suggestions)
+
+
+def test_gym_suggestion_needs_two_weeks_of_logged_training(user):
+    for n in range(14):
+        day = MONDAY - timedelta(7) + timedelta(n)
+        Activity.objects.create(owner=user, date=day, kind="row", minutes=20)
+    PlanPhase.objects.update(start_date=date(2030, 4, 1))
+    texts = [s.text for s in report.build(user, MONDAY).suggestions]
+    assert any("plan fewer" in text for text in texts)
+    Activity.objects.create(owner=user, date=MONDAY + timedelta(1), kind="gym", minutes=60)
+    texts = [s.text for s in report.build(user, MONDAY).suggestions]
+    assert not any("plan fewer" in text for text in texts)
