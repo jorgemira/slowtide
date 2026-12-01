@@ -35,3 +35,9 @@ the `drive.file` scope, which limits it to files it created. Each nightly backup
 by checksum. The app's *More* page warns when the last verified upload is over three days old.
 
 To restore, decrypt first and continue as above: `age -d -i slowtide-key.txt -o backup.sqlite3.gz FILE.age`
+
+## Weekly email
+
+Fill in the `SLOWTIDE_SMTP_*` values, switch the email on in *More → Settings*, and enable `slowtide-weekly.timer`.
+`manage.py weekly_email --dry-run` prints it without sending. Each week is sent at most once, and not at all if you
+were away or logged nothing.

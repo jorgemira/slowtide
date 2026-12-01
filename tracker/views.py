@@ -30,14 +30,16 @@ from tracker.models import (
     Marker,
     Meal,
     PlanPhase,
+    Preference,
     ProcessedOperation,
     Profile,
     SavedMeal,
+    Trip,
     WeightEntry,
 )
-from tracker.services import history, importers, offsite, overview, workouts
+from tracker.services import history, importers, milestones, offsite, overview, report, rowing, workouts
 from tracker.services.history import TRACKED, Recorder, UndoConflict
-from tracker.services.plan import Plan, clashes
+from tracker.services.plan import COMEBACK_LENGTH, Plan, clashes
 
 BLANK_LOOKBACK = 7
 MAX_BULK_DAYS = 62
@@ -93,12 +95,18 @@ def day_context(request: HttpRequest, day: date) -> dict[str, Any]:
         "favourites": Meal.objects.filter(owner=owner, favourite=True).order_by("-pk")[:8],
         "last_weight": WeightEntry.objects.filter(owner=owner, date__lte=day).last(),
     }
+    planned = Plan(owner).on(day)
+    context |= {"plan": planned, "open": open_sections(owner, state), "cards": relevant_cards(state)}
+    if planned.comeback:
+        context |= {"comeback_day": (day - planned.comeback.end).days, "comeback_length": COMEBACK_LENGTH}
     if not any(m.slot == Meal.Slot.BREAKFAST for m in state.meals):
-        context["usual_breakfast"] = Plan(owner).on(day).breakfast
+        context["usual_breakfast"] = planned.breakfast
     if day == now:
+        fresh = milestones.reached(context["o"].goal, context["o"].trend)
+        context["milestones"] = [m for m in fresh if (now - m.date).days <= 1]
         yesterday = overview.days(owner, now - timedelta(1), now - timedelta(1), now)[0]
         # You only know in the morning whether last night's fast held.
-        if timezone.localtime().hour < 12 and not (yesterday.log and yesterday.log.fast):
+        if timezone.localtime().hour < 12 and yesterday.planned_fast and not (yesterday.log and yesterday.log.fast):
             context["last_night"] = yesterday
         dismissed = request.session.get("blank_dismissed", "")
         start = now - timedelta(BLANK_LOOKBACK)
@@ -110,6 +118,33 @@ def day_context(request: HttpRequest, day: date) -> dict[str, Any]:
         if Change.objects.filter(owner=owner, at__date__lt=now).exists():
             context["blanks"] = blanks
     return context
+
+
+def relevant_cards(state: overview.DayState) -> dict[str, bool]:
+    """Fast and gym cards only on their days, or when something is already logged there. Rowing is daily."""
+    return {
+        "dinner": state.planned_fast or bool(state.log and state.log.fast),
+        "gym": state.planned_gym or state.gym_done,
+        "rowing": state.trip is None or state.row_done,
+    }
+
+
+def open_sections(owner: User, state: overview.DayState) -> set[str]:
+    """Which cards start unfolded: the ones still waiting for an answer."""
+    pref = Preference.objects.filter(owner=owner).first() or Preference(owner=owner)
+    log = state.log
+    waiting = {
+        "weight": not state.weight,
+        "dinner": not (log and log.fast),
+        "food": not (log and log.ate),
+        "rowing": not state.row_done,
+        "gym": not state.gym_done,
+        "other": False,
+        "details": False,
+    }
+    if not pref.quiet:
+        waiting |= dict.fromkeys(("weight", "dinner", "food", "rowing", "gym"), True)
+    return {name for name, show in waiting.items() if show and name not in pref.hidden and not state.trip}
 
 
 def day_response(
@@ -274,6 +309,40 @@ def with_workout(post: QueryDict, before: Activity) -> QueryDict:
     if not typed or switched:
         data["minutes"] = f"{workout.minutes:g}"
     return data
+
+
+@action
+def effort(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    """One-tap rating for a session that has none."""
+    value = choice(request, [str(n) for n in range(1, 11)])
+    obj = find(Activity, owner, request.POST.get("pk"))
+    obj.effort = int(value)
+    rec = Recorder(owner, f"Effort for {day:%d %b}")
+    rec.save(obj)
+    return "Effort saved", rec
+
+
+@action
+def skip_comeback(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    rec = Recorder(owner, "Back to the full plan")
+    trip = Plan(owner).comeback(day)
+    if trip:
+        trip.comeback = False
+        rec.save(trip)
+    return "Back to the full plan", rec
+
+
+@action
+def end_trip(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorder]:
+    """Home early: the trip ends the day before, or disappears if it only started today."""
+    trip = Plan(owner).trip(day)
+    rec = Recorder(owner, "Trip ended early")
+    if trip and trip.start < day:
+        trip.end = day - timedelta(1)
+        rec.save(trip)
+    elif trip:
+        rec.delete(trip)
+    return "Welcome back", rec
 
 
 @action
@@ -497,6 +566,9 @@ def trends_view(request: HttpRequest) -> HttpResponse:
         {
             "o": o,
             "markers": Marker.objects.filter(owner=owner),
+            "rowing": rowing.advise(owner, now),
+            "reached": milestones.reached(o.goal, o.trend),
+            "coming": milestones.upcoming(o.goal, o.current),
             "ranges": [(30, "30 days"), (90, "90 days"), (365, "Year"), (0, "All")],
             "weeks": weeks[::-1],
             "today": now,
@@ -576,6 +648,7 @@ def plan_view(request: HttpRequest) -> HttpResponse:
             "profile_form": profile_form,
             "new": new,
             "o": overview.build(owner, today()),
+            "trips": Trip.objects.filter(owner=owner).order_by("-start")[:12],
             "phases": [(p, clashes(p), bool(current and p.pk == current.pk)) for p in phases],
         },
     )
@@ -733,6 +806,54 @@ def markers_view(request: HttpRequest, pk: int | None = None) -> HttpResponse:
             return redirect("markers")
     context = {"form": form, "item": item, "items": Marker.objects.filter(owner=owner)}
     return render(request, "tracker/markers.html", context)
+
+
+@members("GET", "POST")
+def trips_view(request: HttpRequest, pk: int | None = None) -> HttpResponse:
+    owner = person(request)
+    item = get_object_or_404(Trip, pk=pk, owner=owner) if pk else Trip(owner=owner)
+    form = forms.TripForm(request.POST or None, instance=item)
+    if request.method == "POST":
+        rec = Recorder(owner, "Trip")
+        if request.POST.get("delete") and item.pk:
+            rec.delete(item)
+        elif form.is_valid():
+            rec.save(form.save(commit=False))
+        if rec.count or not form.errors:
+            messages.success(request, "Saved", extra_tags=str(rec.batch) if rec.count else "")
+            return redirect("plan")
+    context = {"form": form, "item": item, "items": Trip.objects.filter(owner=owner)}
+    return render(request, "tracker/trip.html", context)
+
+
+@members("GET", "POST")
+def settings_view(request: HttpRequest) -> HttpResponse:
+    owner = person(request)
+    pref = Preference.objects.filter(owner=owner).first() or Preference(owner=owner)
+    form = forms.PreferenceForm(request.POST or None, instance=pref)
+    if request.method == "POST" and form.is_valid():
+        rec = Recorder(owner, "Settings")
+        rec.save(form.save(commit=False))
+        messages.success(request, "Saved", extra_tags=str(rec.batch) if rec.count else "")
+        return redirect("settings")
+    return render(request, "tracker/settings.html", {"form": form, "email_ready": settings.EMAIL_READY})
+
+
+@members("GET")
+def week_view(request: HttpRequest, monday: str = "") -> HttpResponse:
+    """The weekly recap in the app: the same content as the email."""
+    now = today()
+    start = parse_day(monday) if monday else now - timedelta(now.weekday() + 7)
+    start -= timedelta(start.weekday())
+    if start > now:
+        raise Http404
+    context = {
+        "r": report.build(person(request), start),
+        "prev": start - timedelta(7),
+        "next": start + timedelta(7),
+        "today": now,
+    }
+    return render(request, "tracker/week.html", context)
 
 
 # ── PWA ─────────────────────────────────────────────────────────────────────

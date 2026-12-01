@@ -2,7 +2,19 @@ from typing import Any
 
 from django import forms
 
-from tracker.models import Activity, DayLog, Goal, Marker, Meal, PlanPhase, Profile, SavedMeal, WeightEntry
+from tracker.models import (
+    Activity,
+    DayLog,
+    Goal,
+    Marker,
+    Meal,
+    PlanPhase,
+    Preference,
+    Profile,
+    SavedMeal,
+    Trip,
+    WeightEntry,
+)
 from tracker.services.plan import WEEKDAYS
 
 
@@ -82,6 +94,39 @@ class MarkerForm(forms.ModelForm):
         model = Marker
         fields = ["date", "label"]
         widgets = {"date": DateInput()}
+
+
+class TripForm(forms.ModelForm):
+    class Meta:
+        model = Trip
+        fields = ["name", "start", "end", "comeback"]
+        widgets = {"start": DateInput(), "end": DateInput()}
+
+    def clean(self):
+        data = super().clean() or {}
+        start, end = data.get("start"), data.get("end")
+        if start and end and end < start:
+            self.add_error("end", "The last day can't be before the first.")
+        return data
+
+
+class PreferenceForm(forms.ModelForm):
+    hidden = forms.MultipleChoiceField(
+        choices=[("food", "Food"), ("rowing", "Rowing"), ("other", "Anything else"), ("details", "More detail")],
+        required=False,
+        label="Always fold",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = Preference
+        fields = ["quiet", "hidden", "weekly_email", "email_address"]
+
+    def clean(self):
+        data = super().clean() or {}
+        if data.get("weekly_email") and not data.get("email_address"):
+            self.add_error("email_address", "Where should it go?")
+        return data
 
 
 class ActivityForm(forms.ModelForm):

@@ -1,0 +1,12 @@
+[Unit]
+Description=Slowtide weekly recap email
+StartLimitIntervalSec=3h
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/slowtide
+EnvironmentFile=%h/.config/slowtide/env
+ExecStart=%h/slowtide/.venv/bin/python manage.py weekly_email
+Restart=on-failure
+RestartSec=15min

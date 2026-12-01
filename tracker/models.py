@@ -91,6 +91,52 @@ class Marker(Owned):
         return self.label
 
 
+class Trip(Owned):
+    """Time away: nothing is planned, blank days are fine and no weight loss is expected."""
+
+    name = models.CharField(max_length=60)
+    start = models.DateField("first day")
+    end = models.DateField("last day")
+    comeback = models.BooleanField("Easier first week back", default=True)
+
+    class Meta:
+        ordering = ["start"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(end__gte=models.F("start")), name="trip_dates_ordered")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def days(self) -> int:
+        return (self.end - self.start).days + 1
+
+
+class Preference(Owned):
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    quiet = models.BooleanField("Fold what is already answered", default=True)
+    hidden = models.JSONField(default=list, blank=True)
+    weekly_email = models.BooleanField("Weekly recap by email", default=False)
+    email_address = models.EmailField("Send it to", blank=True)
+
+    def __str__(self) -> str:
+        return f"Preferences {self.pk}"
+
+
+class WeeklyEmail(Owned):
+    """Marks a week as sent, so it is never sent twice."""
+
+    week = models.DateField()
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "week"], name="one_email_per_week")]
+
+    def __str__(self) -> str:
+        return f"{self.week}"
+
+
 class WeightEntry(Owned):
     date = models.DateField()
     kg = models.FloatField(validators=[MinValueValidator(30), MaxValueValidator(350)])

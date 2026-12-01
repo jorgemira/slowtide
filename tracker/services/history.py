@@ -17,8 +17,10 @@ from tracker.models import (
     Meal,
     Owned,
     PlanPhase,
+    Preference,
     Profile,
     SavedMeal,
+    Trip,
     WeightEntry,
 )
 
@@ -32,6 +34,8 @@ _MODELS: tuple[type[Owned], ...] = (
     Activity,
     SavedMeal,
     Marker,
+    Trip,
+    Preference,
 )
 TRACKED: dict[str, type[Owned]] = {m._meta.model_name or "": m for m in _MODELS}
 

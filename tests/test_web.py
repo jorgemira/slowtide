@@ -215,7 +215,7 @@ def test_bulk_refuses_future_and_unknown(web):
 
 def test_last_night_is_asked_only_in_the_morning(web, clock):
     assert b"Last night" not in web.get("/").content
-    clock.move_to(datetime(2030, 5, 15, 8, 0, tzinfo=ZoneInfo("Europe/Madrid")))
+    clock.move_to(datetime(2030, 5, 14, 8, 0, tzinfo=ZoneInfo("Europe/Madrid")))
     assert b"Last night" in web.get("/").content
 
 

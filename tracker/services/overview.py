@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from accounts.models import User
-from tracker.models import Activity, DayLog, Goal, Meal, Profile, WeightEntry
+from tracker.models import Activity, DayLog, Goal, Meal, Profile, Trip, WeightEntry
 from tracker.services import stats
 from tracker.services.plan import Plan, goal_path
 
@@ -37,10 +37,14 @@ def build(owner: User, today: date) -> Overview:
     profile = Profile.objects.filter(owner=owner).first()
     weights = list(WeightEntry.objects.filter(owner=owner, date__lte=today).values_list("date", "kg"))
     line = stats.trend(weights)
-    o = Overview(goal, profile, weights, line, stats.fit(weights, today))
+    plan = Plan(owner)
+    # A line fitted across a long trip would mix two different stretches, so it starts again afterwards.
+    back = plan.last_long_trip_end(today)
+    since_trip = [(d, kg) for d, kg in weights if back is None or d > back]
+    o = Overview(goal, profile, weights, line, stats.fit(since_trip, today))
     o.current = line[-1][1] if line else None
     if goal:
-        _add_goal(o, goal, Plan(owner), today)
+        _add_goal(o, goal, plan, today)
     if profile and o.current:
         o.bmi = stats.bmi(o.current, profile.height_cm)
         rest = stats.resting_kcal(profile, o.current, today)
@@ -80,6 +84,7 @@ class DayState:
     planned_fast: bool
     planned_gym: bool
     today: date
+    trip: Trip | None = None
 
     @property
     def fasted(self) -> bool:
@@ -95,7 +100,7 @@ class DayState:
 
     @property
     def blank(self) -> bool:
-        return not (self.weight or self.log or self.meals or self.activities)
+        return not (self.weight or self.log or self.meals or self.activities or self.trip)
 
     @property
     def future(self) -> bool:
@@ -117,5 +122,7 @@ def days(owner: User, start: date, end: date, today: date) -> list[DayState]:
     for n in range((end - start).days + 1):
         d = start + timedelta(n)
         p = plan.on(d)
-        out.append(DayState(d, weights.get(d), logs.get(d), meals.get(d, []), acts.get(d, []), p.fast, p.gym, today))
+        out.append(
+            DayState(d, weights.get(d), logs.get(d), meals.get(d, []), acts.get(d, []), p.fast, p.gym, today, p.trip)
+        )
     return out

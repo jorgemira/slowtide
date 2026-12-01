@@ -11,6 +11,9 @@ for model in (
     models.Meal,
     models.SavedMeal,
     models.Marker,
+    models.Trip,
+    models.Preference,
+    models.WeeklyEmail,
     models.Activity,
     models.Change,
 ):

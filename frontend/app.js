@@ -91,7 +91,14 @@ document.addEventListener("htmx:sendError", (e) => {
 document.addEventListener("htmx:responseError", (e) => {
   if (e.detail.xhr.status !== 401) say("Something went wrong. Nothing was changed.", true);
 });
+// A fold the user opened or closed by hand stays that way while they work on the day.
+let chosen = {};
+document.addEventListener("click", (e) => {
+  const fold = e.target.closest?.("summary")?.parentElement;
+  if (fold?.dataset.sec) chosen[fold.dataset.sec] = !fold.open;
+});
 document.addEventListener("htmx:afterSwap", () => {
+  for (const fold of document.querySelectorAll("#day [data-sec]")) if (fold.dataset.sec in chosen) fold.open = chosen[fold.dataset.sec];
   document.querySelector("#day")?.classList.add("swapped");
   fadeToast();
 });

@@ -1,0 +1,3 @@
+<form class="grid gap-3" data-log hx-post="{% url 'day_action' on 'activity' %}" hx-target="#day">{% csrf_token %}<input type="hidden" name="kind" value="row">
+<select name="workout" aria-label="PyRow workout"><option value="">No PyRow workout</option>{% for level, items in workouts %}<optgroup label="{{ level }}">{% for w in items %}<option value="{{ w.name }}">{{ w.label }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+<div class="grid2"><input name="minutes" inputmode="decimal" placeholder="Minutes, if different" aria-label="Minutes"><input name="effort" inputmode="numeric" placeholder="Effort 1 to 10" aria-label="Effort from 1 to 10"></div><button class="btn main">Save row</button></form>

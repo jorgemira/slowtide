@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.routers import DefaultRouter
 
 from accounts.models import User
-from tracker.models import Activity, DayLog, Goal, Marker, Meal, PlanPhase, Profile, SavedMeal, WeightEntry
+from tracker.models import Activity, DayLog, Goal, Marker, Meal, PlanPhase, Profile, SavedMeal, Trip, WeightEntry
 from tracker.services.history import Recorder
 
 EXCLUDED = ["owner"]
@@ -57,6 +57,7 @@ for path, item in {
     "phases": PlanPhase,
     "saved-meals": SavedMeal,
     "markers": Marker,
+    "trips": Trip,
 }.items():
     has_source = any(f.name == "source" for f in item._meta.get_fields())
     router.register(path, viewset_for(item, ("source",) if has_source else ()), basename=path)

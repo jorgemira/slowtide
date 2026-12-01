@@ -110,6 +110,25 @@ STORAGES = {
     },
 }
 
+PUBLIC_URL = CSRF_TRUSTED_ORIGINS[0] if CSRF_TRUSTED_ORIGINS else ""
+SMTP_USER = os.environ.get("SLOWTIDE_SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SLOWTIDE_SMTP_PASSWORD", "").replace(" ", "")
+EMAIL_READY = bool(SMTP_USER and SMTP_PASSWORD)
+DEFAULT_FROM_EMAIL = f"Slowtide <{SMTP_USER or 'slowtide@localhost'}>"
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": os.environ.get("SLOWTIDE_SMTP_HOST", "smtp.gmail.com"),
+            "port": 465,
+            "use_ssl": True,
+            "username": SMTP_USER,
+            "password": SMTP_PASSWORD,
+            "timeout": 30,
+        },
+    }
+}
+
 SECURE_CSP = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF],
