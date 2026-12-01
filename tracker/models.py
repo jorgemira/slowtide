@@ -137,6 +137,22 @@ class WeeklyEmail(Owned):
         return f"{self.week}"
 
 
+class Advice(Owned):
+    """A suggestion that was shown, so the engine can avoid nagging and respect "not for me"."""
+
+    key = models.CharField(max_length=40)
+    week = models.DateField()
+    sent = models.BooleanField(default=False)
+    muted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name_plural = "advice"
+        constraints = [models.UniqueConstraint(fields=["owner", "key", "week"], name="one_advice_per_week")]
+
+    def __str__(self) -> str:
+        return f"{self.key} {self.week}"
+
+
 class WeightEntry(Owned):
     date = models.DateField()
     kg = models.FloatField(validators=[MinValueValidator(30), MaxValueValidator(350)])

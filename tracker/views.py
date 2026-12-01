@@ -24,6 +24,7 @@ from tracker import forms
 from tracker.http import members, methods
 from tracker.models import (
     Activity,
+    Advice,
     Change,
     DayLog,
     Goal,
@@ -848,12 +849,29 @@ def week_view(request: HttpRequest, monday: str = "") -> HttpResponse:
     if start > now:
         raise Http404
     context = {
-        "r": report.build(person(request), start),
+        "r": report.build(person(request), start, now),
         "prev": start - timedelta(7),
         "next": start + timedelta(7),
         "today": now,
+        "muted": Advice.objects.filter(owner=person(request), muted_at__isnull=False),
     }
     return render(request, "tracker/week.html", context)
+
+
+@members("POST")
+def mute_view(request: HttpRequest) -> HttpResponse:
+    """ "Not for me": the suggestion stays away for eight weeks. Tapping again brings it back."""
+    owner, key = person(request), request.POST.get("key", "")[:40]
+    monday = parse_day(request.POST.get("week", ""))
+    if key not in {x.key for x in report.build(owner, monday, today()).suggestions}:
+        muted = Advice.objects.filter(owner=owner, key=key, muted_at__isnull=False)
+        messages.success(request, "It can come back now" if muted.update(muted_at=None) else "Nothing to change")
+    else:
+        item, _ = Advice.objects.get_or_create(owner=owner, key=key, week=monday)
+        item.muted_at = timezone.now()
+        item.save()
+        messages.success(request, "You won't see that one for eight weeks")
+    return redirect("week_of", monday=monday.isoformat())
 
 
 # ── PWA ─────────────────────────────────────────────────────────────────────

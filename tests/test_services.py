@@ -37,15 +37,15 @@ def test_rapid_early_loss_is_flagged_and_not_extrapolated():
     f = stats.fit([(D - timedelta(i), 80 + 0.2 * i) for i in range(20, -1, -1)], D)
     assert f and f.fast
     assert f.per_week == pytest.approx(-1.4)
-    assert f.at(D + timedelta(70))[0] == pytest.approx(72, abs=0.1)
+    assert f.at(D + timedelta(70))[0] > 72.5
 
 
 def test_fit_direction_and_arrival():
     f = stats.fit([(D - timedelta(i), 80 + 0.1 * i) for i in range(20, -1, -1)], D)
     assert f is not None
     assert f.per_week == pytest.approx(-0.7)
-    assert f.at(D + timedelta(10))[0] == 79.0
-    assert f.days_to(79) == 10
+    assert 79.4 <= f.at(D + timedelta(10))[0] <= 79.6  # half of the recent pace
+    assert f.days_to(79) in (20, 21)
     assert f.days_to(81) == 0
 
 

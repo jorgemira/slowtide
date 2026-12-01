@@ -10,7 +10,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from tracker.models import Preference, WeeklyEmail
+from tracker.models import Advice, Preference, WeeklyEmail
 from tracker.services import report
 
 
@@ -51,6 +51,8 @@ class Command(BaseCommand):
                         f"{week.headline} · {monday:%-d %b} to {week.end:%-d %b}", text, to=[pref.email_address]
                     )
                     message.attach_alternative(render_to_string("tracker/email/weekly.html", context), "text/html")
+                    for item in week.suggestions:
+                        Advice.objects.update_or_create(owner=user, key=item.key, week=monday, defaults={"sent": True})
                     message.send()
                 self.stdout.write(f"user {user.pk}: sent")
             except (OSError, smtplib.SMTPException) as exc:

@@ -12,8 +12,20 @@ Other: {{ r.other_minutes }} min{% endif %}
 {% endfor %}{% endif %}{% if r.coming %}
 Next: {{ r.coming.label }}, {{ r.coming.kg_away|floatformat:1 }} kg away
 {% endif %}{% if r.suggestions %}
-Suggestions
-{% for s in r.suggestions %}- {{ s.text }}
-  Why: {{ s.why }}
-{% endfor %}{% endif %}{% if link %}
+SUGGESTIONS
+{% for s in r.suggestions %}
+{{ forloop.counter }}. {{ s.action }}
+   Your data: {{ s.evidence }} (confidence: {{ s.confidence.value }}){% if s.general %}
+   In general: {{ s.general }}{% endif %}
+{% endfor %}{% else %}
+Nothing to change this week.
+{% endif %}{% if r.verdict.keep %}
+GOING WELL
+{% for x in r.verdict.keep %}- {{ x.evidence }}
+{% endfor %}{% endif %}{% if r.noticed %}
+THE FULL PICTURE
+{% for area, items in r.noticed %}{% for x in items %}- {{ area }}: {{ x.evidence }}
+{% endfor %}{% endfor %}{% endif %}
+Worked out by fixed rules on your own server. Not medical advice.
+{% if link %}
 {{ link }}{% endif %}{% endautoescape %}

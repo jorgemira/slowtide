@@ -337,7 +337,8 @@ def test_gym_suggestion_needs_two_weeks_of_logged_training(user):
     PlanPhase.objects.update(start_date=date(2030, 4, 1))
     texts = [s.text for s in report.build(user, MONDAY).suggestions]
     assert any("plan fewer" in text for text in texts)
-    Activity.objects.create(owner=user, date=MONDAY + timedelta(1), kind="gym", minutes=60)
+    for day in (1, 3, -6):
+        Activity.objects.create(owner=user, date=MONDAY + timedelta(day), kind="gym", minutes=60)
     texts = [s.text for s in report.build(user, MONDAY).suggestions]
     assert not any("plan fewer" in text for text in texts)
 

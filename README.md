@@ -6,7 +6,9 @@ runs happily on a Raspberry Pi, and never turns logging into a chore.
 - **Any depth, any day.** One tap, ten seconds, or full detail. Blank means *unknown*, never "failed".
 - **Any past day.** Edit or bulk-fill earlier days. Every change is logged and can be undone.
 - **Works offline.** Entries queue on the phone and sync exactly once when the server is reachable.
-- **Honest numbers.** A trend without lag, projections with a range, and silence when there is too little data.
+- **Honest numbers.** A trend without lag, cautious projections with a range, and silence when there is too little data.
+- **Recommendations without AI.** Dozens of local checks, each with its evidence and confidence, and an arbiter that puts
+  safety first, never contradicts itself and says at most three things a week.
 - **Plans that change.** Dated phases, including maintenance breaks, so past weeks keep the plan they had.
 - **Your data.** Weight import (CSV, Monitor Your Weight, Health Connect), full export, verified nightly backups.
 
