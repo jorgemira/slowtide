@@ -38,7 +38,18 @@ from tracker.models import (
     Trip,
     WeightEntry,
 )
-from tracker.services import history, importers, milestones, offsite, overview, report, rowing, workouts
+from tracker.services import (
+    hindsight,
+    history,
+    importers,
+    milestones,
+    offsite,
+    overview,
+    report,
+    rowing,
+    swing,
+    workouts,
+)
 from tracker.services.history import TRACKED, Recorder, UndoConflict
 from tracker.services.plan import COMEBACK_LENGTH, Plan, clashes
 
@@ -96,6 +107,8 @@ def day_context(request: HttpRequest, day: date) -> dict[str, Any]:
         "favourites": Meal.objects.filter(owner=owner, favourite=True).order_by("-pk")[:8],
         "last_weight": WeightEntry.objects.filter(owner=owner, date__lte=day).last(),
     }
+    if state.weight:
+        context["swing"] = swing.explain(owner, day, context["o"].weights)
     planned = Plan(owner).on(day)
     context |= {"plan": planned, "open": open_sections(owner, state), "cards": relevant_cards(state)}
     if planned.comeback:
@@ -616,6 +629,37 @@ def chart_data(request: HttpRequest) -> JsonResponse:
             "ahead": [(d.isoformat(), mid, low, high) for d, mid, low, high in ahead] if ahead else [],
             "target": o.goal.target_kg if o.goal else None,
             "weeks": [(d.isoformat(), *(round(v) for v in values)) for d, values in week_minutes.items()],
+        }
+    )
+
+
+@members("GET")
+def weigh_in_view(request: HttpRequest, day: str) -> HttpResponse:
+    """What one weigh-in means, for a tap on the chart."""
+    when = parse_day(day)
+    found = swing.explain(person(request), when)
+    if found is None:
+        raise Http404
+    return render(request, "tracker/_swing.html", {"swing": found, "swing_day": when})
+
+
+@members("GET")
+def then_view(request: HttpRequest) -> HttpResponse:
+    past = hindsight.build(person(request), today())
+    return render(request, "tracker/then.html", {"past": past})
+
+
+@members("GET")
+def then_data(request: HttpRequest) -> JsonResponse:
+    past = hindsight.build(person(request), today())
+    return JsonResponse(
+        {
+            "weights": [(d.isoformat(), kg) for d, kg in past.weights],
+            "trend": [(d.isoformat(), kg) for d, kg in past.trend],
+            "step": hindsight.STEP,
+            "near": hindsight.NEAR,
+            "horizons": hindsight.HORIZONS,
+            "snapshots": [(s.day.isoformat(), s.now, s.ahead) for s in past.snapshots],
         }
     )
 

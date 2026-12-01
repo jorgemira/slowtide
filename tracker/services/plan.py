@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Self
 
 from accounts.models import User
 from tracker.models import Goal, PlanPhase, Trip
@@ -27,6 +28,14 @@ class Plan:
     def __init__(self, owner: User):
         self.phases = list(PlanPhase.objects.filter(owner=owner).order_by("start_date"))
         self.trips = list(Trip.objects.filter(owner=owner).order_by("start"))
+
+    @classmethod
+    def of(cls, phases: list[PlanPhase], trips: list[Trip]) -> Self:
+        """A plan made of given records instead of the current ones."""
+        plan = cls.__new__(cls)
+        plan.phases = sorted(phases, key=lambda p: p.start_date)
+        plan.trips = sorted(trips, key=lambda t: t.start)
+        return plan
 
     def phase(self, day: date) -> PlanPhase | None:
         return next((p for p in reversed(self.phases) if p.start_date <= day), None)

@@ -106,7 +106,7 @@ class Fit:
         return self.sustained * SLOWING_DAYS * (1 - exp(-days / SLOWING_DAYS))
 
     def at(self, day: date, active: int | None = None) -> tuple[float, float, float]:
-        """Expected weight with the range that held about four times in five when replayed over past data."""
+        """Expected weight with a rough range. `hindsight` shows how often it really held for this person."""
         ahead = (day - self.today).days if active is None else active
         mid = self.now_kg + self._change(ahead)
         spread = SPREAD_NOW + SPREAD_PER_DAY * abs(ahead)

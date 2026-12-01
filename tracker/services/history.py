@@ -2,10 +2,13 @@
 
 import json
 import uuid
+from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from django.core import serializers
 from django.db import transaction
+from django.utils import timezone
 
 from accounts.models import User
 from tracker.models import (
@@ -87,6 +90,35 @@ class Recorder:
             pk, before = obj.pk, snapshot(obj)
             obj.delete()
             self._log(obj, pk, before, None)
+
+
+@dataclass(frozen=True)
+class Past[T: Owned]:
+    """Every version of one kind of record. Records without history count as always having been there."""
+
+    always: list[T]
+    versions: dict[int, list[tuple[date, dict | None]]]  # oldest first; a None state means it did not exist
+
+    @property
+    def days(self) -> set[date]:
+        return {day for steps in self.versions.values() for day, _ in steps if day != date.min}
+
+    def at(self, day: date) -> list[T]:
+        """The records as they stood at the end of that day."""
+        states = ([state for when, state in steps if when <= day][-1] for steps in self.versions.values())
+        rows = [state for state in states if state]
+        found = [restored.object for restored in serializers.deserialize("json", json.dumps(rows))]
+        return [*self.always, *found]  # ty: ignore[invalid-explicit-return]
+
+
+def as_of[T: Owned](owner: User, model: type[T]) -> Past[T]:
+    versions: dict[int, list[tuple[date, dict | None]]] = {}
+    changes = Change.objects.filter(owner=owner, model=model._meta.model_name, undone=False).order_by("pk")
+    for c in changes:
+        steps = versions.setdefault(c.object_id, [(date.min, c.before)])
+        steps.append((timezone.localdate(c.at), c.after))
+    always = model._default_manager.filter(owner=owner).exclude(pk__in=versions)
+    return Past(list(always), versions)
 
 
 def undo(owner: User, batch: uuid.UUID) -> str:

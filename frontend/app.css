@@ -42,6 +42,7 @@ details>summary{list-style:none;cursor:pointer;display:flex;justify-content:spac
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal label{cursor:pointer}.cell{display:grid;justify-items:center;gap:4px;padding:8px 0;border-radius:14px;background:var(--card);min-height:56px;font-size:15px;color:var(--ink)}.cal input{position:absolute;opacity:0;width:1px;height:1px}.cal input:checked+.cell{box-shadow:inset 0 0 0 2px var(--accent)}.cal input:focus-visible+.cell{outline:2px solid var(--accent)}.cell.out{opacity:.4}.cell.future{background:none}.cell.now{color:var(--accent);font-weight:700}
 .chart{height:290px;width:100%}.chart.short{height:210px}.key{display:inline-block;width:16px;height:3px;border-radius:3px;vertical-align:middle;margin-right:5px}.k1{background:var(--s1)}.k2{background:var(--s2)}.k3{background:var(--s3)}.kd{width:7px;height:7px;border-radius:9px;background:var(--soft)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:var(--card);border-radius:20px;padding:14px}.stat b{display:block;font-size:23px;font-weight:650;letter-spacing:-.02em}.stat b+*{font-size:13px;color:var(--soft)}
+.slide{padding:0;border:0;background:none;height:44px;accent-color:var(--accent);touch-action:pan-y}
 .scroll{overflow-x:auto}.htmx-request .btn.main{opacity:.7}.errorlist{color:var(--warn);font-size:14px}
 }
 @keyframes drift{to{transform:translateX(-120px)}}@keyframes up{from{opacity:0;transform:translateY(12px)}}

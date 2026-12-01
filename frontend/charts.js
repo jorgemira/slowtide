@@ -76,6 +76,18 @@ async function refresh() {
     draw();
   } catch { /* offline: the table below still works */ } finally { line.style.opacity = 1; }
 }
+// A thumb is wider than a dot, so a tap anywhere picks the weigh-in nearest in time.
+let shown = null;
+A.getZr().on("click", (e) => {
+  if (!data?.weights.length || !A.containPixel("grid", [e.offsetX, e.offsetY])) return;
+  const at = A.convertFromPixel({ xAxisIndex: 0 }, e.offsetX);
+  const gap = ([d]) => Math.abs(new Date(d) - at);
+  const near = data.weights.reduce((a, b) => (gap(b) < gap(a) ? b : a))[0];
+  const edge = A.convertToPixel({ xAxisIndex: 0 }, near);
+  if (near === shown || Math.abs(edge - e.offsetX) > 30) return;
+  shown = near;
+  window.htmx.ajax("GET", `/trends/weigh-in/${near}/`, { target: "#explain", swap: "innerHTML" }).catch(() => { shown = null; });
+});
 form.addEventListener("change", refresh);
 form.addEventListener("submit", (e) => e.preventDefault());
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
