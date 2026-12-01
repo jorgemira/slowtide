@@ -37,7 +37,7 @@ async function replay() {
   let saved = 0;
   try {
     const session = await fetch("/session/");
-    if (!session.ok) return; // signed out or server trouble: keep everything
+    if (!session.ok || session.redirected) return; // signed out or server trouble: keep everything
     const { csrf, user } = await session.json();
     for (const item of load().filter((i) => i.user === String(user) && !i.failed)) {
       const body = new URLSearchParams(item.body);

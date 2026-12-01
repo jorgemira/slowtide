@@ -1,0 +1,2 @@
+{% extends "tracker/base.html" %}{% block body %}<main class="wrap pt-[4vh]"><h1>Save your recovery codes</h1><section class="card"><p>If you lose your authenticator, one of these lets you in. Each works once, and they are shown only now.</p><pre class="text-lg leading-8">{% for c in codes %}{{ c }}
+{% endfor %}</pre><a class="btn main" href="/">I've saved them</a></section></main>{% endblock %}

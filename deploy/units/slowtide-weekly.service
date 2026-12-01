@@ -1,0 +1,41 @@
+[Unit]
+Description=Slowtide weekly recap email
+OnFailure=slowtide-failed@%n.service
+StartLimitIntervalSec=3h
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+User=slowtide-jobs
+Group=slowtide
+WorkingDirectory=/opt/slowtide/app
+EnvironmentFile=/etc/slowtide/web.env
+EnvironmentFile=/etc/slowtide/jobs.env
+ExecStart=/opt/slowtide/venv/bin/python manage.py weekly_email
+ReadWritePaths=/var/lib/slowtide
+Restart=on-failure
+RestartSec=15min
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0007

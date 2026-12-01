@@ -1,0 +1,50 @@
+[Unit]
+Description=Slowtide web app
+OnFailure=slowtide-failed@%n.service
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+User=slowtide
+Group=slowtide
+WorkingDirectory=/opt/slowtide/app
+EnvironmentFile=/etc/slowtide/web.env
+RuntimeDirectory=slowtide
+RuntimeDirectoryMode=0700
+ExecStart=/opt/slowtide/venv/bin/gunicorn config.wsgi --bind unix:/run/slowtide/web.sock --workers 2 --threads 4 --timeout 60 --limit-request-line 4094 --limit-request-fields 60 --no-control-socket --access-logfile /dev/null
+Restart=on-failure
+RestartSec=5
+TasksMax=64
+Nice=5
+# No network of any kind: requests arrive through the socket, and nothing can be sent out.
+PrivateNetwork=true
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+ReadWritePaths=/var/lib/slowtide
+InaccessiblePaths=-/var/lib/slowtide-jobs -/etc/slowtide -/opt/slowtide/app/.git
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0007
+
+[Install]
+WantedBy=multi-user.target

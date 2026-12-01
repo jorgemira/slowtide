@@ -703,7 +703,7 @@ def import_view(request: HttpRequest) -> HttpResponse:
         return redirect("trends")
     form = forms.ImportForm(request.POST, request.FILES)
     upload = request.FILES.get("file")
-    if not form.is_valid() or upload is None or (upload.size or 0) > settings.DATA_UPLOAD_MAX_MEMORY_SIZE:
+    if not form.is_valid() or upload is None or (upload.size or 0) > settings.MAX_IMPORT_SIZE:
         messages.error(request, "Choose a file of up to 20 MB.")
         return redirect("import")
     try:

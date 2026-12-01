@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source "../tracker/templates";
+@source "../accounts/templates";
 @font-face{font-family:Outfit;src:url("./outfit.woff2") format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--bg:#e9f2f2;--card:#fff;--raise:#eef5f5;--line:#d5e3e3;--ink:#0b2730;--soft:#4c6a72;--accent:#087f78;--on:#fff;--sand:#8a5a00;--warn:#b3411a;--water:#15a99d;--s1:#257de0;--s2:#f47230;--s3:#00b894}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#06151c;--card:#0d222c;--raise:#14303c;--line:#1d3c49;--ink:#e8f4f4;--soft:#93b1b8;--accent:#4fe0cb;--on:#04211e;--sand:#f2c98a;--warn:#ff9a70;--water:#1cb5a5;--s1:#338ced;--s2:#e76624;--s3:#00a888}}

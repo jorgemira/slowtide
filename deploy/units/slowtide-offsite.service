@@ -1,0 +1,41 @@
+[Unit]
+Description=Slowtide encrypted off-site backup
+OnFailure=slowtide-failed@%n.service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=slowtide-jobs
+Group=slowtide
+WorkingDirectory=/opt/slowtide/app
+EnvironmentFile=/etc/slowtide/web.env
+EnvironmentFile=/etc/slowtide/jobs.env
+ExecStart=/opt/slowtide/app/deploy/offsite.sh
+ReadWritePaths=/var/lib/slowtide
+Environment=RCLONE_CONFIG=/var/lib/slowtide-jobs/rclone.conf HOME=/var/lib/slowtide-jobs
+ReadWritePaths=/var/lib/slowtide-jobs
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0007

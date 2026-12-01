@@ -1,0 +1,39 @@
+[Unit]
+Description=Slowtide check for known vulnerabilities
+OnFailure=slowtide-failed@%n.service
+
+
+[Service]
+Type=oneshot
+User=slowtide-jobs
+Group=slowtide
+WorkingDirectory=/opt/slowtide/app
+EnvironmentFile=/etc/slowtide/web.env
+EnvironmentFile=/etc/slowtide/jobs.env
+ExecStart=/opt/slowtide/audit/bin/pip-audit --progress-spinner off --path /opt/slowtide/venv/lib/python3.13/site-packages --cache-dir /tmp/pip-audit
+ReadWritePaths=/var/lib/slowtide
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+Environment=HOME=/tmp
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0007

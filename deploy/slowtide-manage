@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs a management command as the app's own user, inside a sandbox. Usage (as root): slowtide-manage COMMAND
+exec systemd-run --quiet --wait --pty --pipe --collect -p User=slowtide -p Group=slowtide -p UMask=0007 \
+    -p PrivateNetwork=true -p ProtectSystem=strict -p ProtectHome=true -p PrivateTmp=true -p NoNewPrivileges=true \
+    -p ReadWritePaths=/var/lib/slowtide -p EnvironmentFile=/etc/slowtide/web.env \
+    -p WorkingDirectory=/opt/slowtide/app /opt/slowtide/venv/bin/python manage.py "$@"

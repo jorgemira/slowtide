@@ -1,43 +1,40 @@
 # Deploying on a Raspberry Pi
 
-The app runs as a user service on loopback. [Tailscale](https://tailscale.com) provides HTTPS to your own devices only;
-nothing is opened to the internet.
+The app is built to be reachable from the internet through [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)
+without trusting it with the rest of the machine:
 
-```bash
-git clone https://github.com/jorgemira/slowtide ~/slowtide && cd ~/slowtide
-uv sync --locked --no-dev
-install -m 600 -D .env.example ~/.config/slowtide/env    # then fill it in
-set -a; . ~/.config/slowtide/env; set +a
-uv run --no-dev python manage.py migrate
-uv run --no-dev python manage.py collectstatic --noinput
-uv run --no-dev python manage.py createsuperuser
+- The web process runs as its own user with **no network access**. Requests arrive over a Unix socket.
+- Code and virtualenv belong to root. The web process can only write its database directory.
+- Mail and cloud credentials belong to separate jobs, in files the web process cannot see.
+- Two-step sign-in is mandatory, guessing is limited, and new devices are announced by email.
+- Django patch releases install themselves, are tried first and rolled back if the app stops answering.
 
-cp deploy/*.service deploy/*.timer ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now slowtide.service slowtide-backup.timer
-sudo tailscale serve --bg --https=8443 http://127.0.0.1:8310
-```
+| Path | Owner | Contents |
+|---|---|---|
+| `/opt/slowtide/app`, `/opt/slowtide/venv` | root | code and packages |
+| `/etc/slowtide/web.env`, `jobs.env` | root, 600 | settings; mail and backup settings |
+| `/var/lib/slowtide` | slowtide | database and local backups |
+| `/var/lib/slowtide-jobs` | slowtide-jobs | rclone configuration |
 
-## Restoring a backup
+`deploy.sh COMMIT` updates the app, `slowtide-manage COMMAND` runs a management command, both as root.
+Set up two-step sign-in **before** running `tailscale funnel --bg --https=8443 unix:/run/slowtide/web.sock`.
 
-```bash
-systemctl --user stop slowtide
-cd ~/.local/share/slowtide && mkdir -p replaced && mv slowtide.sqlite3* replaced/
-gunzip -c backups/slowtide-YYYYMMDD-HHMMSS.sqlite3.gz > slowtide.sqlite3
-systemctl --user start slowtide
-```
+## Lost phone and recovery codes
+
+`sudo slowtide-manage reset_two_step NAME`, after `sudo tailscale funnel --https=8443 off`.
 
 ## Encrypted off-site backups
 
-Create a key pair somewhere other than the Pi (`age-keygen -o slowtide-key.txt`), keep the file in a password manager and
-put only its public key in `SLOWTIDE_AGE_RECIPIENT`. Create an rclone remote called `slowtide`; for Google Drive choose
-the `drive.file` scope, which limits it to files it created. Each nightly backup is then encrypted, uploaded and compared
-by checksum. The app's *More* page warns when the last verified upload is over three days old.
+Create a key pair somewhere other than the server (`age-keygen -o slowtide-key.txt`) and put only its public key in
+`SLOWTIDE_AGE_RECIPIENT`. The rclone remote is called `slowtide`; for Google Drive use the `drive.file` scope.
 
-To restore, decrypt first and continue as above: `age -d -i slowtide-key.txt -o backup.sqlite3.gz FILE.age`
+## Restoring
 
-## Weekly email
-
-Fill in the `SLOWTIDE_SMTP_*` values, switch the email on in *More → Settings*, and enable `slowtide-weekly.timer`.
-`manage.py weekly_email --dry-run` prints it without sending. Each week is sent at most once, and not at all if you
-were away or logged nothing.
+```bash
+age -d -i slowtide-key.txt -o backup.sqlite3.gz FILE.age     # only for off-site copies
+sudo systemctl stop slowtide
+cd /var/lib/slowtide && sudo mkdir replaced && sudo mv slowtide.sqlite3* replaced/
+gunzip -c backup.sqlite3.gz | sudo tee slowtide.sqlite3 > /dev/null
+sudo chown slowtide:slowtide slowtide.sqlite3 && sudo chmod 660 slowtide.sqlite3
+sudo systemctl start slowtide
+```

@@ -8,7 +8,8 @@ from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("SLOWTIDE_DATA_DIR", BASE_DIR / "data"))
-DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+if not DATA_DIR.exists():
+    DATA_DIR.mkdir(parents=True, mode=0o700)
 
 DEBUG = os.environ.get("SLOWTIDE_DEBUG", "0") == "1"
 SECRET_KEY = os.environ.get("SLOWTIDE_SECRET_KEY", "")
@@ -47,6 +48,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "accounts.middleware.Guard",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
@@ -83,7 +85,12 @@ DATABASES = {
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{name}"}
-    for name in ("UserAttributeSimilarityValidator", "MinimumLengthValidator", "CommonPasswordValidator")
+    for name in ("UserAttributeSimilarityValidator", "CommonPasswordValidator", "NumericPasswordValidator")
+] + [
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 12},
+    }
 ]
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "today"
@@ -91,7 +98,8 @@ LOGOUT_REDIRECT_URL = "login"
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 90
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False  # the offline queue re-reads the token when it replays
-DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 256 * 1024
+MAX_IMPORT_SIZE = 20 * 1024 * 1024
 
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = os.environ.get("SLOWTIDE_TZ", "Europe/Madrid")
@@ -113,7 +121,8 @@ STORAGES = {
 PUBLIC_URL = CSRF_TRUSTED_ORIGINS[0] if CSRF_TRUSTED_ORIGINS else ""
 SMTP_USER = os.environ.get("SLOWTIDE_SMTP_USER", "")
 SMTP_PASSWORD = os.environ.get("SLOWTIDE_SMTP_PASSWORD", "").replace(" ", "")
-EMAIL_READY = bool(SMTP_USER and SMTP_PASSWORD)
+# The public web process has no mail password, so it is told separately whether mail works.
+EMAIL_READY = bool(SMTP_USER and SMTP_PASSWORD) or os.environ.get("SLOWTIDE_EMAIL_READY") == "1"
 DEFAULT_FROM_EMAIL = f"Slowtide <{SMTP_USER or 'slowtide@localhost'}>"
 MAILERS = {
     "default": {
@@ -128,6 +137,11 @@ MAILERS = {
         },
     }
 }
+
+STRICT_SIGN_IN = not DEBUG and not os.environ.get("PYTEST_VERSION")
+BEHIND_PROXY = STRICT_SIGN_IN
+DEVICE_COOKIE = "__Host-device" if STRICT_SIGN_IN else "device"
+ADMIN_ENABLED = DEBUG or os.environ.get("SLOWTIDE_ADMIN") == "1"
 
 SECURE_CSP = {
     "default-src": [CSP.SELF],
@@ -145,6 +159,7 @@ if not DEBUG and not os.environ.get("PYTEST_VERSION"):
     # `tailscale serve` terminates TLS and gunicorn only listens on loopback.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_NAME = "__Host-session"
     CSRF_COOKIE_SECURE = True
     # No HSTS on purpose: it applies to the whole hostname, including other services on other ports.
 

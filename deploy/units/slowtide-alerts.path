@@ -1,0 +1,9 @@
+[Unit]
+Description=Send Slowtide security emails as they happen
+
+[Path]
+PathModified=/var/lib/slowtide/notify
+Unit=slowtide-alerts.service
+
+[Install]
+WantedBy=multi-user.target

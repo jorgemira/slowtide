@@ -402,7 +402,7 @@ def test_backup_can_be_restored(tmp_path, settings):
     restored = tmp_path / "restored.sqlite3"
     restored.write_bytes(gzip.decompress(files[-1].read_bytes()))
     assert sqlite3.connect(restored).execute("SELECT username FROM accounts_user").fetchall() == [("ana",)]
-    assert files[-1].stat().st_mode & 0o777 == 0o600
+    assert files[-1].stat().st_mode & 0o777 == 0o640
 
 
 # ── Usual breakfast ─────────────────────────────────────────────────────────

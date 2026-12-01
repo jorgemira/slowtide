@@ -32,5 +32,9 @@ jobs:
         run: SLOWTIDE_DEBUG=1 uv run python manage.py makemigrations --check --dry-run
       - name: Static files build with hashed names
         run: SLOWTIDE_BUILD=1 uv run python manage.py collectstatic --noinput
+      - name: Deployment list matches the lock file
+        run: diff <(uv export -q --locked --no-dev --no-emit-project --format requirements-txt | grep -v '^#') deploy/requirements.txt
+      - name: Shell scripts
+        run: shellcheck deploy/*.sh deploy/slowtide-manage
       - name: Audit dependencies
         run: uvx pip-audit --strict -r <(uv export --locked --no-hashes --no-emit-project)

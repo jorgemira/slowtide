@@ -19,7 +19,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         folder: Path = options["to"]
-        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        folder.mkdir(parents=True, exist_ok=True, mode=0o750)
         final = folder / f"slowtide-{timezone.localtime():%Y%m%d-%H%M%S}.sqlite3.gz"
         plain, partial = final.with_suffix(".tmp"), final.with_suffix(".part")
         try:
@@ -35,7 +35,7 @@ class Command(BaseCommand):
                 raise CommandError(f"Backup failed its integrity check: {ok}")
             with plain.open("rb") as src, gzip.open(partial, "wb") as dst:
                 shutil.copyfileobj(src, dst)
-            partial.chmod(0o600)
+            partial.chmod(0o640)
             partial.rename(final)
         finally:
             plain.unlink(missing_ok=True)

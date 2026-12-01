@@ -2,7 +2,7 @@
 # Encrypts the newest local backup with age and uploads it with rclone. Only the PUBLIC key lives on this machine,
 # so whoever holds the SD card or the cloud account cannot read old backups.
 set -eu
-umask 077
+umask 007
 : "${SLOWTIDE_DATA_DIR:?}" "${SLOWTIDE_AGE_RECIPIENT:?}"
 remote="${SLOWTIDE_REMOTE:-slowtide:slowtide-backups}"
 
@@ -21,6 +21,7 @@ rclone copy "$work" "$remote" --retries 5 --low-level-retries 10
 # Compares checksums, so a truncated upload is an error rather than a surprise.
 rclone check "$work" "$remote" --one-way
 date +%s > "$SLOWTIDE_DATA_DIR/offsite-last-ok.tmp"
+chmod 640 "$SLOWTIDE_DATA_DIR/offsite-last-ok.tmp"
 mv "$SLOWTIDE_DATA_DIR/offsite-last-ok.tmp" "$SLOWTIDE_DATA_DIR/offsite-last-ok"
 
 # Prune only after a verified upload, and always keep the newest 60.

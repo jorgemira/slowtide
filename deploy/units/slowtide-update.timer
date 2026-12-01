@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Django security updates
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=20min
+
+[Install]
+WantedBy=timers.target

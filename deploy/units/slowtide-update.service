@@ -1,0 +1,12 @@
+[Unit]
+Description=Install Django security releases for Slowtide
+OnFailure=slowtide-failed@%n.service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/slowtide/app/deploy/update.sh
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
