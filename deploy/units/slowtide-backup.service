@@ -33,6 +33,8 @@ LockPersonality=true
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# gunicorn and rclone set the owner of their own files; without capabilities this grants nothing more.
+SystemCallFilter=@chown
 CapabilityBoundingSet=
 AmbientCapabilities=
 UMask=0007

@@ -8,7 +8,7 @@ pin=$(sed -n 's/^django==\([0-9]*\.[0-9]*\)\..*/\1/p' "$root/app/deploy/requirem
 [ -n "$pin" ] || { echo "no Django pin" >&2; exit 1; }
 have=$("$root/venv/bin/python" -I -c 'import django; print(django.get_version())')
 report=$(mktemp); trap 'rm -f "$report"' EXIT
-"$root/venv/bin/pip" install --disable-pip-version-check -q --dry-run --ignore-installed --no-deps --only-binary :all: \
+"$root/audit/bin/pip" install --disable-pip-version-check -q --dry-run --ignore-installed --no-deps --only-binary :all: \
     --report "$report" "django~=$pin.0"
 want=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["install"][0]["metadata"]["version"])' "$report")
 if [ "$(printf '%s\n%s\n' "$have" "$want" | sort -V | tail -n 1)" = "$have" ]; then

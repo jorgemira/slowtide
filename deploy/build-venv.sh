@@ -12,10 +12,14 @@ else
     cat "$root/app/deploy/requirements.txt" > "$list"
 fi
 mkdir -p "$root/venvs"
-python3 -I -m venv "$root/venvs/$name"
-pip="$root/venvs/$name/bin/pip install --disable-pip-version-check -q --only-binary :all: --no-deps"
+# The installer lives in its own environment, so the app never carries pip around.
+tools="$root/audit"
+[ -x "$tools/bin/pip" ] || python3 -I -m venv "$tools"
+"$tools/bin/pip" install --disable-pip-version-check -q --upgrade --only-binary :all: pip pip-audit
+python3 -I -m venv --without-pip "$root/venvs/$name"
+pip="$tools/bin/pip --python $root/venvs/$name/bin/python install --disable-pip-version-check -q --only-binary :all: --no-deps"
 $pip --require-hashes -r "$list"
 [ -z "${1:-}" ] || $pip "django==$1"
 "$root/venvs/$name/bin/python" -I -m compileall -q "$root/venvs/$name/lib" > /dev/null || true
-"$root/venvs/$name/bin/pip" check
+"$tools/bin/pip" --python "$root/venvs/$name/bin/python" check
 echo "$name" > "$root/venvs/latest"
