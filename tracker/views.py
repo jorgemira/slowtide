@@ -304,8 +304,23 @@ def activity(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorde
     obj = find(Activity, owner, pk) if pk else Activity(owner=owner, date=day)
     rec = Recorder(owner, f"Exercise for {day:%d %b}")
     obj.source = "manual"
-    saved = save_form(rec, forms.ActivityForm(with_workout(request.POST, obj), instance=obj))
+    saved = save_form(rec, forms.ActivityForm(only_its_fields(with_workout(request.POST, obj)), instance=obj))
     return f"{saved.get_kind_display()} saved", rec
+
+
+KIND_FIELDS = {"row": {"level", "distance_km"}, "gym": set(), "walk": {"distance_km"}, "cycle": {"distance_km"}}
+
+
+def only_its_fields(post: QueryDict) -> QueryDict:
+    """The form hides what a kind doesn't use, but hidden fields still arrive: a level chosen before switching
+    from rowing to a walk must not be saved."""
+    unused = {"level", "distance_km"} - KIND_FIELDS.get(post.get("kind", ""), {"distance_km"})
+    if not any(post.get(name) for name in unused):
+        return post
+    data = post.copy()
+    for name in unused:
+        data.pop(name, None)
+    return data
 
 
 def with_workout(post: QueryDict, before: Activity) -> QueryDict:

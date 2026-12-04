@@ -43,6 +43,8 @@ details>summary{list-style:none;cursor:pointer;display:flex;justify-content:spac
 .chart{height:290px;width:100%}.chart.short{height:210px}.key{display:inline-block;width:16px;height:3px;border-radius:3px;vertical-align:middle;margin-right:5px}.k1{background:var(--s1)}.k2{background:var(--s2)}.k3{background:var(--s3)}.kd{width:7px;height:7px;border-radius:9px;background:var(--soft)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:var(--card);border-radius:20px;padding:14px}.stat b{display:block;font-size:23px;font-weight:650;letter-spacing:-.02em}.stat b+*{font-size:13px;color:var(--soft)}
 .slide{padding:0;border:0;background:none;height:44px;accent-color:var(--accent);touch-action:pan-y}
+/* Each kind of exercise shows only its own fields. */
+.kinds:has([name=kind][value=gym]:checked) [data-for]:not([data-for~=gym]),.kinds:has([name=kind][value=row]:checked) [data-for]:not([data-for~=row]),.kinds:has([name=kind][value=walk]:checked) [data-for]:not([data-for~=walk]),.kinds:has([name=kind][value=cycle]:checked) [data-for]:not([data-for~=cycle]),.kinds:has([name=kind][value=other]:checked) [data-for]:not([data-for~=other]){display:none}
 .scroll{overflow-x:auto}.htmx-request .btn.main{opacity:.7}.errorlist{color:var(--warn);font-size:14px}
 }
 @keyframes drift{to{transform:translateX(-120px)}}@keyframes up{from{opacity:0;transform:translateY(12px)}}

@@ -469,6 +469,23 @@ def test_unknown_workout_is_refused_and_gym_ignores_it(act):
     assert Activity.objects.get().title == ""
 
 
+def test_each_kind_keeps_only_its_own_fields(act):
+    act("activity", kind="walk", level="advanced", distance_km="4,5", minutes="50", title="Park")
+    walk = Activity.objects.get()
+    assert (walk.level, walk.distance_km, walk.minutes, walk.title) == ("", 4.5, 50, "Park")
+    act("activity", pk=walk.pk, kind="gym", distance_km="4,5", minutes="60")
+    walk.refresh_from_db()
+    assert (walk.kind, walk.distance_km, walk.minutes) == ("gym", None, 60)
+    act("activity", kind="row", level="advanced", distance_km="5")
+    assert Activity.objects.get(kind="row").level == "advanced"
+
+
+def test_new_exercise_starts_as_a_walk_and_marks_fields_per_kind(web):
+    page = web.get(f"/day/{TODAY}/").text
+    assert 'value="walk" required checked' in page and 'value="row" required checked' not in page
+    assert 'data-for="row"><label>PyRow' in page
+
+
 def test_recent_workouts_are_offered_again(act, web):
     act("activity", YESTERDAY, kind="row", workout=ROW)
     assert [w.name for w in web.get("/").context["recent_rows"]] == [ROW]
