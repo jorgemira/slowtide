@@ -134,9 +134,39 @@ document.addEventListener("submit", async (e) => {
   for (const name of await caches?.keys?.() ?? []) await caches.delete(name);
 });
 
+// ── Tour ────────────────────────────────────────────────────────────────────
+// Swiping works by itself (scroll snapping); this adds the buttons, the counter and arrow keys.
+function tour() {
+  const box = document.querySelector("[data-tour]");
+  if (!box) return;
+  const slides = [...box.children], count = document.querySelector("[data-count]");
+  const [back, next] = document.querySelectorAll("[data-step]");
+  const smooth = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  const current = () => Math.round(box.scrollLeft / (box.clientWidth + 16));
+  const go = (i) => box.scrollTo({ left: Math.max(0, Math.min(slides.length - 1, i)) * (box.clientWidth + 16), behavior: smooth });
+  const show = () => {
+    const i = current();
+    count.textContent = `${i + 1} of ${slides.length}`;
+    back.disabled = i === 0;
+    next.hidden = i === slides.length - 1;
+    if (history.replaceState) history.replaceState(null, "", `#${slides[i].id}`);
+  };
+  back.addEventListener("click", () => go(current() - 1));
+  next.addEventListener("click", () => go(current() + 1));
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); go(current() + (e.key === "ArrowRight" ? 1 : -1)); }
+  });
+  let wait = 0;
+  box.addEventListener("scroll", () => { clearTimeout(wait); wait = setTimeout(show, 80); }, { passive: true });
+  const start = slides.findIndex((s) => `#${s.id}` === location.hash);
+  if (start > 0) box.scrollLeft = start * (box.clientWidth + 16);
+  show();
+}
+
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 document.addEventListener("DOMContentLoaded", () => {
   Alpine.start();
+  tour();
   badge();
   fadeToast();
   replay();

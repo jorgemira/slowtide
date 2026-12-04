@@ -1,5 +1,5 @@
 {% extends "tracker/base.html" %}{% load static %}{% block title %}Trends · Slowtide{% endblock %}{% block head %}<script src="{% static 'tracker/charts.js' %}" defer></script>{% endblock %}
-{% block main %}<h1>Trends</h1>
+{% block main %}<div class="between"><h1>Trends</h1><a class="btn small ghost" href="{% url 'tour' %}#trend">What does this mean?</a></div>
 <form id="range" class="chips">{% for v, l in ranges %}<label class="pick"><input type="radio" name="days" value="{{ v }}"{% if v == 90 %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}<label class="pick"><input type="checkbox" name="future" value="1"><span>To goal</span></label></form>
 <section class="card"><h2>Weight, kg</h2><div id="weight-chart" class="chart" role="img" aria-label="Weight trend chart; the same numbers are in the table below"></div><div class="chips soft"><span><i class="key kd"></i>Weigh-in</span><span><i class="key k3"></i>Trend</span><span><i class="key k2"></i>Plan</span>{% if o.fit %}<span><i class="key k1"></i>Expected</span>{% endif %}</div><div id="explain" aria-live="polite"><p class="soft">Tap the chart to see what a weigh-in means.</p></div></section>
 <a class="btn" href="{% url 'then' %}">Time machine: past forecasts</a>

@@ -15,6 +15,6 @@
 <a href="{% url 'calendar' %}"{% if n == 'calendar' or n == 'calendar_month' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v4m6-4v4"/></svg>Calendar</a>
 <a href="{% url 'trends' %}"{% if n == 'trends' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 8c3-4 5 3 9 5s5-1 9 5"/></svg>Trends</a>
 <a href="{% url 'plan' %}"{% if n == 'plan' or n == 'phase' or n == 'phase_new' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Plan</a>
-<a href="{% url 'more' %}"{% if n == 'more' or n == 'import' or n == 'history' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg>More</a>{% endwith %}
+<a href="{% url 'more' %}"{% if n == 'more' or n == 'import' or n == 'history' or n == 'tour' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h.01M12 12h.01M18 12h.01"/></svg>More</a>{% endwith %}
 </nav>{% endblock %}
 </body></html>

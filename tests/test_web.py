@@ -573,3 +573,16 @@ def test_markers_appear_on_the_chart_and_belong_to_their_owner(web, client, othe
     client.force_login(other)
     assert client.get(f"/trends/markers/{pk}/").status_code == 404
     assert client.get("/trends/data/").json()["markers"] == []
+
+
+def test_tour_is_reachable_and_its_links_work(web, client):
+    assert 'href="/more/tour/"' in web.get("/more/").text
+    page = web.get("/more/tour/").text
+    assert page.count('class="slide"') == 16 and "1 of 16" in page
+    import re
+
+    for link in set(re.findall(r'href="(/[^"#]*)"', page)):
+        assert web.get(link).status_code in (200, 302), link
+    assert client.get("/more/tour/").status_code in (200, 302)
+    client.logout()
+    assert client.get("/more/tour/")["Location"].startswith("/login/")

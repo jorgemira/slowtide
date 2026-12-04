@@ -1,0 +1,96 @@
+{% extends "tracker/base.html" %}{% block title %}How Slowtide works{% endblock %}
+{% block main %}<div class="between"><h1>How Slowtide works</h1><a class="btn small ghost" href="{% url 'more' %}">Close</a></div>
+<div class="tour" data-tour tabindex="0" aria-label="Slides; swipe or use the arrow keys">
+
+<section class="slide" id="welcome" aria-label="1. The idea"><h2>The idea</h2>
+<p>Log as much or as little as you like: one tap, ten seconds, or every detail. Any day, past ones included.</p>
+<div class="demo"><p class="hint">Blank means <b>unknown</b>, never "failed".</p></div>
+<p class="soft">Nothing in Slowtide counts a day you didn't log as a missed fast or a skipped workout. The numbers say "?" or "not answered" instead.</p>
+<p class="soft">Swipe or use the buttons. Most slides have a button that opens the screen they talk about.</p></section>
+
+<section class="slide" id="tide" aria-label="2. The tide"><h2>The tide</h2>
+<div class="demo"><svg class="tide" viewBox="0 0 120 120" aria-hidden="true"><defs><clipPath id="tc"><circle cx="60" cy="60" r="57"/></clipPath></defs><circle cx="60" cy="60" r="57" fill="var(--card)"/><g clip-path="url(#tc)"><g transform="translate(0 45)"><path class="w b" d="M0 6q30-9 60 0t60 0 60 0 60 0v130H0Z"/><path class="w" d="M0 10q30 9 60 0t60 0 60 0 60 0v130H0Z"/></g></g><text x="60" y="68" font-size="27">88.4</text><text x="60" y="85" font-size="11">kg trend</text></svg></div>
+<p>The circle fills as you go from your start weight to your goal. The number inside is your <b>trend</b>, not today's scale reading.</p>
+<p class="soft">"Needs X kg a week" counts active weeks only: trips and maintenance phases are left out, because no loss is expected then.</p><a class="btn small" href="/">Open Today</a></section>
+
+<section class="slide" id="cards" aria-label="3. The day screen"><h2>The day screen</h2>
+<div class="demo"><div class="seg"><span class="btn sand on">Skipped it</span><span class="btn">Partly</span><span class="btn">Ate</span></div></div>
+<p>Each card asks one thing. Tap an answer to save it. <b>Tap the chosen answer again to clear it</b> back to unknown.</p>
+<p class="soft">Dinner only shows on planned fast days and Gym on gym days. Rowing is there every day. Anything else holds the rest.</p>
+<p class="soft">"Day went as planned" fills in only what's still unknown: the planned fast, normal food, your usual breakfast and the gym class. It never overwrites an answer.</p></section>
+
+<section class="slide" id="fold" aria-label="4. Folded cards"><h2>Folded cards</h2>
+<div class="demo grid gap-2"><div class="mini between"><b>Weight</b><span class="soft">92.4 kg +</span></div><div class="mini between"><b>Food</b><span class="soft">Normal, 2 meals +</span></div></div>
+<p>Cards you've answered fold away and show the answer on the right, so what's still open stands out.</p>
+<p class="soft">A card you open or close by hand stays that way while you work on the day. In Settings you can turn folding off, or always fold cards you rarely use.</p><a class="btn small" href="{% url 'settings' %}">Open Settings</a></section>
+
+<section class="slide" id="days" aria-label="5. Other days"><h2>Other days</h2>
+<div class="demo"><div class="week mini-week">{% for l, n, sel in demo_week %}<span class="wd{% if sel %} sel{% endif %}"><span>{{ l }}</span><b>{{ n }}</b><span class="dots"><i class="dot kg"></i></span></span>{% endfor %}</div></div>
+<p><b>Swipe left or right</b> on the date or the week strip to move a day. Tap a day in the strip to jump to it.</p>
+<p class="soft">Before noon, Today asks about last night's fast if it was planned, because you only know in the morning.</p>
+<p class="soft">If several recent days are blank, a card lists them. "Leave them" hides it; blank days are fine.</p></section>
+
+<section class="slide" id="calendar" aria-label="6. The calendar"><h2>The calendar</h2>
+<div class="demo chips soft"><span><i class="dot kg inline-block"></i> Weight</span><span><i class="dot fast inline-block"></i> Fast</span><span><i class="dot gym inline-block"></i> Gym</span><span><i class="dot inline-block"></i> Rowing</span><span><i class="dot ate inline-block"></i> Food</span><span><i class="dot fast plan inline-block"></i> Hollow = planned</span></div>
+<p>The dots show what's logged. A hollow dot is planned but not answered yet. An underlined date means you were away.</p>
+<p><b>Fill several days at once:</b> tap the days, then an action such as "As planned" or "Fasted". Up to 62 days, one Undo for all of them.</p><a class="btn small" href="{% url 'calendar' %}">Open Calendar</a></section>
+
+<section class="slide" id="food" aria-label="7. Food"><h2>Food</h2>
+<div class="demo chips"><span class="btn small">Had breakfast: yogurt and fruit</span><span class="btn small">＋ Shake</span><span class="btn small">Same as the day before</span></div>
+<p>Light, normal or heavy is enough. Meals are optional extra detail.</p>
+<ul class="soft list"><li><b>Usual breakfast</b> comes from the plan's breakfast for that weekday.</li><li><b>One-tap meals</b> (More) are templates: saving one doesn't log it, tapping its button on a day does.</li><li><b>Favourite</b> on a logged meal turns it into a button too.</li><li><b>Private</b> keeps a meal out of any future AI features.</li></ul><a class="btn small" href="{% url 'saved_meals' %}">Open one-tap meals</a></section>
+
+<section class="slide" id="exercise" aria-label="8. Exercise"><h2>Exercise</h2>
+<div class="demo seg"><span class="btn small">Easy</span><span class="btn small">Fine</span><span class="btn small on">Hard</span><span class="btn small">Brutal</span></div>
+<p>Pick a PyRow workout and its level and minutes fill in. Type minutes only if you stopped early. Your last few workouts become one-tap buttons.</p>
+<p class="soft">After a session, Easy to Brutal rates its effort in one tap, shown on the same day. The rowing suggestions on Trends use those ratings to tell you when to try the next level.</p>
+<p class="soft">Under Anything else, each kind shows only its own fields: a walk asks for minutes and km, not PyRow.</p></section>
+
+<section class="slide" id="undo" aria-label="9. Undo and offline"><h2>Undo and offline</h2>
+<div class="demo"><div class="toast tour-toast"><span>92.4 kg saved</span><span class="undo">Undo</span></div></div>
+<p>Every save shows Undo for a few seconds. Missed it? <b>More → Edit history</b> lists every change ever made, and each one can be undone.</p>
+<p class="soft">An undo is refused if the same thing was edited again later, so it never silently throws away a newer edit.</p>
+<p class="soft">No signal? Entries are kept on the phone ("Saved on this phone") and sent exactly once when you're back online.</p><a class="btn small" href="{% url 'history' %}">Open Edit history</a></section>
+
+<section class="slide" id="trend" aria-label="10. Weigh-ins and the trend"><h2>Weigh-ins and the trend</h2>
+<div class="demo"><svg class="sketch" viewBox="0 0 300 120" aria-hidden="true"><path d="M10 40 C80 45 120 60 170 70 S260 88 290 92" fill="none" stroke="var(--s3)" stroke-width="3"/>{% for x, y in demo_dots %}<circle cx="{{ x }}" cy="{{ y }}" r="3.5" fill="var(--soft)" opacity=".7"/>{% endfor %}</svg></div>
+<p>The dots are what the scale said. The line is the <b>trend</b>: water, salt and food move the scale by a kilo or more from day to day, but the trend shows real change.</p>
+<p><b>Tap a dot on the chart</b>, or open a day's weight, to see how unusual that weigh-in was compared with your own past swings.</p>
+<p class="soft">Milestones such as "Halfway" or "Under 90 kg" use the trend too, so one lucky morning never counts.</p><a class="btn small" href="{% url 'trends' %}">Open Trends</a></section>
+
+<section class="slide" id="ahead" aria-label="11. Looking ahead"><h2>Looking ahead</h2>
+<div class="demo"><svg class="sketch" viewBox="0 0 300 120" aria-hidden="true"><path d="M150 50 L290 70 L290 110 Z" fill="var(--s1)" opacity=".16"/><path d="M150 50 L290 30 L290 70 L150 50" fill="var(--s1)" opacity=".16"/><path d="M10 30 C60 35 110 45 150 50 L290 70" fill="none" stroke="var(--s1)" stroke-width="3"/><path d="M10 20 L290 100" fill="none" stroke="var(--s2)" stroke-width="2"/></svg></div>
+<p>Turn on <b>To goal</b> on Trends. The orange line is your plan. The blue line is where your recent pace points, and the shaded band is the range around it.</p>
+<p class="soft">The forecast is cautious on purpose: weight comes off in bursts and pauses, so it assumes half your long-run pace, slowing as you get lighter.</p>
+<p class="soft">It's rough. The time machine shows how often the range has been right for you.</p></section>
+
+<section class="slide" id="then" aria-label="12. The time machine"><h2>The time machine</h2>
+<div class="demo"><input type="range" class="slide-demo" value="60" aria-hidden="true" tabindex="-1" disabled></div>
+<p>Drag back to any day to see what the forecast said then, next to what really happened. Press Play to watch it move.</p>
+<p class="soft">Each past forecast uses only the weigh-ins and plan you had that day, so nothing from later leaks in.</p>
+<p class="soft">"How good is it really?" compares it with simply guessing "no change", and shows how often the outcome landed inside the range.</p><a class="btn small" href="{% url 'then' %}">Open the time machine</a></section>
+
+<section class="slide" id="recap" aria-label="13. The weekly recap"><h2>The weekly recap</h2>
+<div class="demo mini"><span class="soft">Weight</span><b>One more planned fast kept</b><span class="soft">Your data: … Confidence: medium.</span></div>
+<p>Every Monday: the week's numbers and <b>at most three suggestions</b>, safety first. Each shows the evidence from your own data and how confident it is.</p>
+<p class="soft"><b>Not for me</b> hides a suggestion for eight weeks. "Considered but not suggested" lists what was left out and why, and lets you bring a hidden one back.</p>
+<p class="soft">Fixed rules on your own server, no AI. With an email address in Settings, it's also emailed on Monday mornings.</p><a class="btn small" href="{% url 'week' %}">Open last week's recap</a></section>
+
+<section class="slide" id="plan" aria-label="14. Phases and trips"><h2>Phases and trips</h2>
+<p>A <b>phase</b> says which days you skip dinner and train, from a start date until the next phase. Past weeks keep the plan they had, so changing it never rewrites history.</p>
+<p class="soft">A <b>maintenance</b> phase holds your weight: nothing is planned and the goal line stays flat. A warning appears if a day has both a fast and gym.</p>
+<p class="soft">A <b>trip</b> does the same for days away. After 5 days or more, the first week back is easier: one fast, two gym classes and gentle rows. You can skip that from the Today screen.</p><a class="btn small" href="{% url 'plan' %}">Open Plan</a></section>
+
+<section class="slide" id="markers" aria-label="15. Markers"><h2>Markers</h2>
+<div class="demo"><svg class="sketch" viewBox="0 0 300 80" aria-hidden="true"><path d="M10 30 C90 30 130 40 300 50" fill="none" stroke="var(--s3)" stroke-width="3"/><path d="M150 5 V75" stroke="var(--soft)" stroke-dasharray="4 4"/><text x="156" y="16" font-size="13" fill="var(--ink)">Started creatine</text></svg></div>
+<p>A marker puts a labelled line on the weight chart: a new supplement, a medication, an illness or a move.</p>
+<p class="soft">Some matter to the suggestions too. A marker mentioning creatine counts as a reason for water weight for about five weeks, so you won't be told to change anything because of it.</p><a class="btn small" href="{% url 'markers' %}">Add a marker</a></section>
+
+<section class="slide" id="safe" aria-label="16. Your data, safe"><h2>Your data, safe</h2>
+<p>More shows when the last <b>encrypted off-site backup</b> was checked. If it turns orange, something is wrong.</p>
+<p class="soft"><b>Security and devices</b> lists the phones and computers that are signed in. Remove any you don't recognise. Your recovery codes get you in if you lose the authenticator app.</p>
+<p class="soft"><b>Download all my data</b> gives you everything, any time. Imports always show a preview before saving.</p>
+<a class="btn small main" href="/">Done</a></section>
+</div>
+<nav class="tour-nav between" aria-label="Slides"><button class="btn small" type="button" data-step="-1">Back</button><span class="soft" data-count aria-live="polite">1 of 16</span><button class="btn small main" type="button" data-step="1">Next</button></nav>
+{% endblock %}

@@ -32,6 +32,7 @@ urlpatterns = [
     path("trends/week/<str:monday>/", views.week_view, name="week_of"),
     path("plan/trip/", views.trips_view, name="trips"),
     path("plan/trip/<int:pk>/", views.trips_view, name="trip"),
+    path("more/tour/", views.tour_view, name="tour"),
     path("more/settings/", views.settings_view, name="settings"),
     path("more/history/", views.history_view, name="history"),
     path("session/", views.session_check, name="session"),

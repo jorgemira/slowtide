@@ -832,6 +832,14 @@ def more_view(request: HttpRequest) -> HttpResponse:
     return render(request, "tracker/more.html", {"offsite": offsite.status()})
 
 
+@members("GET")
+def tour_view(request: HttpRequest) -> HttpResponse:
+    """Slides explaining the app. The pictures use invented numbers."""
+    week = [(letter, 10 + n, n == 3) for n, letter in enumerate("MTWTFSS")]
+    dots = [(10 + n * 20, 40 + n * 3.6 + (9 if n % 3 == 1 else -6 if n % 4 == 0 else 2)) for n in range(15)]
+    return render(request, "tracker/tour.html", {"demo_week": week, "demo_dots": dots})
+
+
 @members("GET", "POST")
 def saved_meals_view(request: HttpRequest, pk: int | None = None) -> HttpResponse:
     owner = person(request)
