@@ -2,6 +2,7 @@ import gzip
 import io
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import uuid
@@ -579,9 +580,9 @@ def test_tour_is_reachable_and_its_links_work(web, client):
     assert 'href="/more/tour/"' in web.get("/more/").text
     page = web.get("/more/tour/").text
     assert page.count('class="slide"') == 16 and "1 of 16" in page
-    import re
-
-    for link in set(re.findall(r'href="(/[^"#]*)"', page)):
+    pages = {link for link in re.findall(r'href="(/[^"#]*)"', page) if not link.startswith("/static/")}
+    assert len(pages) > 10
+    for link in pages:
         assert web.get(link).status_code in (200, 302), link
     assert client.get("/more/tour/").status_code in (200, 302)
     client.logout()
