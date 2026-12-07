@@ -1,5 +1,6 @@
 """Sends last week's recap, at most once per user and week."""
 
+import io
 import smtplib
 from datetime import date, timedelta
 
@@ -27,6 +28,9 @@ class Command(BaseCommand):
         if monday.weekday():
             raise CommandError("--week must be a Monday")
         failed = 0
+        if options["dry_run"] and isinstance(out := getattr(self.stdout, "_out", None), io.TextIOWrapper):
+            # The Pi's service shell may use a Latin-1 locale; the recap has quotes and arrows it can't print.
+            out.reconfigure(encoding="utf-8")
         for pref in Preference.objects.filter(weekly_email=True).select_related("owner"):
             user = pref.owner
             if not user.is_active or not pref.email_address:
