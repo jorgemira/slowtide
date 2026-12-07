@@ -308,10 +308,10 @@ def test_email_carries_the_raw_week(busy):
     send()
     body = mail.outbox[0].body
     raw = body[body.index("RAW DATA") :]
-    assert "## Mon 6 May · planned: fast" in raw
+    assert "## Mon 6 May, planned: fast" in raw
     assert "fast: fasted; sleep 7.5 h; mood 4/5" in raw
     assert "note: Long day at work" in raw
-    assert "meal: lunch, “Lentils”, 550 kcal, 28 g protein" in raw
+    assert 'meal: lunch, "Lentils", 550 kcal, 28 g protein' in raw
     assert "exercise: gym, 60 min" in raw
     assert raw.count("weight: ") == 7
     assert "## Sun 12 May" in raw
@@ -340,7 +340,7 @@ def test_week_page_matches_and_refuses_the_future(busy, web):
     web.force_login(busy)
     page = web.get(f"/trends/week/{MONDAY}/").content
     assert b"rowing on 2 days" in page
-    assert b"Copy raw data" in page and b"## Mon 6 May" in page
+    assert b"Copy raw data" in page and b"## Mon 6 May, planned" in page
     assert web.get("/trends/week/2031-01-06/").status_code == 404
 
 

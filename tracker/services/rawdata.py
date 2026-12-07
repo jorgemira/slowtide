@@ -69,9 +69,9 @@ def _context(owner: User, o: overview.Overview, plan: Plan, monday: date, sunday
             fasts = ", ".join(WEEKDAYS[n - 1] for n in sorted(phase.fast_days)) or "none"
             gym = ", ".join(WEEKDAYS[n - 1] for n in sorted(phase.gym_days)) or "none"
             routine = f"fast on {fasts}; gym on {gym}"
-        out.append(f"- Plan phase “{phase.name}” from {phase.start_date:%-d %b %Y}: {routine}")
+        out.append(f'- Plan phase "{phase.name}" from {phase.start_date:%-d %b %Y}: {routine}')
     for trip in _distinct(plan.trip(monday + timedelta(n)) for n in range(7)):
-        out.append(f"- Away: “{trip.name}”, {trip.start:%-d %b} to {trip.end:%-d %b}")
+        out.append(f'- Away: "{trip.name}", {trip.start:%-d %b} to {trip.end:%-d %b}')
     markers = Marker.objects.filter(owner=owner, date__gt=sunday - timedelta(MARKERS_DAYS), date__lte=sunday)
     out += [f"- Marker {m.date:%-d %b %Y}: {m.label}" for m in markers]
     return out
@@ -87,7 +87,7 @@ def _day(d: overview.DayState, trend: float | None) -> list[str]:
     head = f"## {d.date:%a %-d %b}"
     if d.trip:
         head += " (away)"
-    head += f" · planned: {', '.join(planned) or 'nothing'}"
+    head += f", planned: {', '.join(planned) or 'nothing'}"
     out = [head]
     if d.weight:
         out.append(f"weight: {d.weight.kg:.1f} kg" + (f" (trend {trend:.1f})" if trend is not None else ""))
@@ -135,7 +135,7 @@ def _log(log: DayLog) -> list[str]:
 def _meal(m: Meal) -> str:
     bits = [m.slot]
     if m.text:
-        bits.append(f"“{m.text}”")
+        bits.append(f'"{m.text}"')
     if m.quality:
         bits.append(m.get_quality_display().lower())
     if m.size:
@@ -150,7 +150,7 @@ def _meal(m: Meal) -> str:
 def _activity(a: Activity) -> str:
     bits = [a.get_kind_display().lower()]
     if a.title:
-        bits.append(f"“{a.title}”")
+        bits.append(f'"{a.title}"')
     if a.minutes is not None:
         bits.append(f"{a.minutes:g} min")
     if a.distance_km is not None:
