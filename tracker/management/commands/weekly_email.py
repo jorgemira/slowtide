@@ -11,7 +11,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from tracker.models import Advice, Preference, WeeklyEmail
-from tracker.services import report
+from tracker.services import rawdata, report
 
 
 class Command(BaseCommand):
@@ -35,7 +35,7 @@ class Command(BaseCommand):
             if week.away or week.empty:
                 self.stdout.write(f"user {user.pk}: skipped, {'away' if week.away else 'nothing logged'}")
                 continue
-            context = {"r": week, "link": settings.PUBLIC_URL}
+            context = {"r": week, "link": settings.PUBLIC_URL, "raw": rawdata.week(user, monday)}
             text = render_to_string("tracker/email/weekly.txt", context).strip() + "\n"
             if options["dry_run"]:
                 self.stdout.write(text)

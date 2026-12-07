@@ -8,8 +8,8 @@ from django.core.mail import EmailMultiAlternatives
 from django.core.management import CommandError, call_command
 
 from tests.conftest import TODAY
-from tracker.models import Activity, DayLog, Goal, PlanPhase, Preference, Trip, WeeklyEmail, WeightEntry
-from tracker.services import milestones, overview, report, rowing, workouts
+from tracker.models import Activity, DayLog, Goal, Meal, PlanPhase, Preference, Trip, WeeklyEmail, WeightEntry
+from tracker.services import milestones, overview, rawdata, report, rowing, workouts
 from tracker.services.plan import Plan, goal_path
 
 MONDAY = date(2030, 5, 6)
@@ -302,9 +302,45 @@ def test_email_escapes_what_was_typed(busy):
     assert "<b>Sea</b> starts Monday" in mail.outbox[0].body
 
 
+def test_email_carries_the_raw_week(busy):
+    DayLog.objects.filter(date=MONDAY).update(sleep_h=7.5, mood=4, note="Long   day\nat work")
+    Meal.objects.create(owner=busy, date=MONDAY, slot="lunch", text="Lentils", kcal=550, protein_g=28)
+    send()
+    body = mail.outbox[0].body
+    raw = body[body.index("RAW DATA") :]
+    assert "## Mon 6 May · planned: fast" in raw
+    assert "fast: fasted; sleep 7.5 h; mood 4/5" in raw
+    assert "note: Long day at work" in raw
+    assert "meal: lunch, “Lentils”, 550 kcal, 28 g protein" in raw
+    assert "exercise: gym, 60 min" in raw
+    assert raw.count("weight: ") == 7
+    assert "## Sun 12 May" in raw
+    html = str(cast(EmailMultiAlternatives, mail.outbox[0]).alternatives[0][0])
+    assert "Lentils" in html
+
+
+def test_raw_data_leaves_out_private_entries(busy):
+    DayLog.objects.filter(date=MONDAY).update(note="Secret note", private=True)
+    Meal.objects.create(owner=busy, date=MONDAY, slot="dinner", text="Secret cake", private=True)
+    Meal.objects.create(owner=busy, date=MONDAY, slot="lunch", text="Soup")
+    raw = rawdata.week(busy, MONDAY)
+    assert "Secret" not in raw
+    assert "day log: marked private, left out" in raw
+    assert "1 private meal left out" in raw
+    assert "Soup" in raw
+
+
+def test_raw_data_says_unlogged_days_are_unknown(user):
+    raw = rawdata.week(user, MONDAY)
+    assert raw.count("nothing logged") == 7
+    assert "unknown, not missed" in raw
+
+
 def test_week_page_matches_and_refuses_the_future(busy, web):
     web.force_login(busy)
-    assert b"rowing on 2 days" in web.get(f"/trends/week/{MONDAY}/").content
+    page = web.get(f"/trends/week/{MONDAY}/").content
+    assert b"rowing on 2 days" in page
+    assert b"Copy raw data" in page and b"## Mon 6 May" in page
     assert web.get("/trends/week/2031-01-06/").status_code == 404
 
 

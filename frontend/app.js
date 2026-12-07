@@ -163,6 +163,21 @@ function tour() {
   show();
 }
 
+// ── Copy ────────────────────────────────────────────────────────────────────
+// A button with data-copy="id" copies that element's text. Without clipboard access it selects the text instead.
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-copy]");
+  const source = button && document.getElementById(button.dataset.copy);
+  if (!source) return;
+  try {
+    await navigator.clipboard.writeText(source.textContent);
+    button.textContent = "Copied";
+  } catch {
+    getSelection().selectAllChildren(source);
+    button.textContent = "Selected, copy it from the menu";
+  }
+});
+
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 document.addEventListener("DOMContentLoaded", () => {
   Alpine.start();

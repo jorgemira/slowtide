@@ -28,4 +28,9 @@ THE FULL PICTURE
 {% endfor %}{% endfor %}{% endif %}
 Worked out by fixed rules on your own server. Not medical advice.
 {% if link %}
-{{ link }}{% endif %}{% endautoescape %}
+{{ link }}
+{% endif %}{% if raw %}
+RAW DATA
+Everything logged this week, ready to paste into a chat with an AI. Private entries are left out.
+
+{{ raw }}{% endif %}{% endautoescape %}

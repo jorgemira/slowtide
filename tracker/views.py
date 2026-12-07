@@ -45,6 +45,7 @@ from tracker.services import (
     milestones,
     offsite,
     overview,
+    rawdata,
     report,
     rowing,
     swing,
@@ -917,6 +918,7 @@ def week_view(request: HttpRequest, monday: str = "") -> HttpResponse:
         raise Http404
     context = {
         "r": report.build(person(request), start, now),
+        "raw": rawdata.week(person(request), start),
         "prev": start - timedelta(7),
         "next": start + timedelta(7),
         "today": now,
