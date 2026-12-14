@@ -305,17 +305,19 @@ def activity(request: HttpRequest, day: date, owner: User) -> tuple[str, Recorde
     obj = find(Activity, owner, pk) if pk else Activity(owner=owner, date=day)
     rec = Recorder(owner, f"Exercise for {day:%d %b}")
     obj.source = "manual"
-    saved = save_form(rec, forms.ActivityForm(only_its_fields(with_workout(request.POST, obj)), instance=obj))
+    saved = save_form(rec, forms.ActivityForm(with_workout(only_its_fields(request.POST), obj), instance=obj))
     return f"{saved.get_kind_display()} saved", rec
 
 
-KIND_FIELDS = {"row": {"level", "distance_km"}, "gym": set(), "walk": {"distance_km"}, "cycle": {"distance_km"}}
+# Rowing effort is never typed: it comes from the chosen PyRow workout's difficulty.
+KIND_FIELDS = {"row": {"level", "distance_km"}, "gym": {"effort"}}
+OPTIONAL = {"level", "distance_km", "effort"}
 
 
 def only_its_fields(post: QueryDict) -> QueryDict:
     """The form hides what a kind doesn't use, but hidden fields still arrive: a level chosen before switching
-    from rowing to a walk must not be saved."""
-    unused = {"level", "distance_km"} - KIND_FIELDS.get(post.get("kind", ""), {"distance_km"})
+    from rowing to a walk must not be saved, and a rowing effort comes only from its workout."""
+    unused = OPTIONAL - KIND_FIELDS.get(post.get("kind", ""), {"distance_km", "effort"})
     if not any(post.get(name) for name in unused):
         return post
     data = post.copy()
@@ -325,7 +327,8 @@ def only_its_fields(post: QueryDict) -> QueryDict:
 
 
 def with_workout(post: QueryDict, before: Activity) -> QueryDict:
-    """Fill name, level and minutes from the chosen PyRow workout. Minutes typed by hand win (a session cut short)."""
+    """Fill name, level, minutes and effort from the chosen PyRow workout. Minutes typed by hand win (a session cut
+    short); the effort is the workout's difficulty, so how hard it was never needs asking."""
     name = post.get("workout", "")
     if not name or post.get("kind") != "row":
         return post
@@ -333,7 +336,7 @@ def with_workout(post: QueryDict, before: Activity) -> QueryDict:
     if workout is None:
         raise ValidationError("Unknown workout.")
     data = post.copy()
-    data["title"], data["level"] = workout.name, workout.level
+    data["title"], data["level"], data["effort"] = workout.name, workout.level, str(workout.difficulty)
     typed = post.get("minutes", "").strip()
     switched = before.pk and before.title != name and typed == f"{before.minutes or 0:g}"
     if not typed or switched:

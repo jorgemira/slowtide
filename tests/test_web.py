@@ -183,7 +183,7 @@ def test_undo_restores_and_refuses_to_clobber(act, web, user):
 
 
 def test_undo_of_delete_brings_it_back(act, web):
-    act("activity", kind="row", minutes="30", effort="7")
+    act("activity", kind="gym", minutes="30", effort="7")
     act("remove", model="activity", pk=Activity.objects.get().pk)
     web.post(f"/undo/{Change.objects.latest('pk').batch}/")
     assert Activity.objects.get().effort == 7

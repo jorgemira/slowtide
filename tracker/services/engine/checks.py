@@ -532,7 +532,8 @@ def coincidence_of_strain(f: Facts) -> Iterator[Finding]:
         signs.append("energy below average")
     if (s := f.scores("sleep_h")) is not None and s < 6.8:
         signs.append("short sleep")
-    rated = [a.effort for d in f.last(10) for a in d.activities if a.effort]
+    # Rowing effort is the workout's own difficulty, not how it felt, so only the other sessions say this.
+    rated = [a.effort for d in f.last(10) for a in d.activities if a.effort and a.kind != "row"]
     if len(rated) >= 4 and mean(rated) >= 8:
         signs.append("sessions feeling hard")
     if len(signs) >= 3:
@@ -622,13 +623,13 @@ def data_quality(f: Facts) -> Iterator[Finding]:
             "",
             Priority.MINOR,
         )
-    rated = [a for d in f.last(21) for a in d.activities]
+    rated = [a for d in f.last(21) for a in d.activities if a.kind != "row"]
     if len(rated) >= 5 and sum(bool(a.effort) for a in rated) < len(rated) * 0.4:
         yield Finding(
             "rate",
             Area.DATA,
             "Most recent sessions have no effort rating.",
-            "Tap how a session felt. It unlocks level and training-load advice.",
+            "Tap how a session felt. It unlocks training-load advice.",
             "",
             Priority.MINOR,
         )

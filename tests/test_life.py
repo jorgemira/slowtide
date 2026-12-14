@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from io import StringIO
+from statistics import median
 from typing import cast
 
 import pytest
@@ -21,8 +22,10 @@ def trip(user):
     return Trip.objects.create(owner=user, name="Alps", start=date(2030, 5, 6), end=date(2030, 5, 12))
 
 
-def rows(user, n=6, level="beginner", effort=5, share=1.0):
-    workout = next(w for w in workouts.library().values() if w.level == level)
+def rows(user, n=6, level="beginner", hard=True, share=1.0):
+    """Sessions of the level's hardest workout, or its gentlest."""
+    options = sorted((w for w in workouts.library().values() if w.level == level), key=lambda w: w.difficulty)
+    workout = options[-1] if hard else options[0]
     for i in range(n):
         Activity.objects.create(
             owner=user,
@@ -31,7 +34,7 @@ def rows(user, n=6, level="beginner", effort=5, share=1.0):
             level=level,
             title=workout.name,
             minutes=round(workout.minutes * share, 1),
-            effort=effort,
+            effort=workout.difficulty,
         )
 
 
@@ -148,7 +151,7 @@ def test_answered_cards_fold_unless_turned_off(act, web, user):
 
 
 def test_effort_in_one_tap(act, web):
-    act("activity", kind="row", minutes="20")
+    act("activity", kind="gym", minutes="60")
     row = Activity.objects.get()
     assert b"Brutal" in web.get("/").content
     act("effort", pk=row.pk, value="8")
@@ -156,6 +159,26 @@ def test_effort_in_one_tap(act, web):
     row.refresh_from_db()
     assert row.effort == 8
     assert b"Brutal" not in web.get("/").content
+
+
+def test_rowing_difficulty_comes_from_the_workout(act, web):
+    workout = workouts.library()["Intermediate - Two Tens"]
+    act("activity", kind="row", workout=workout.name, effort="2")
+    row = Activity.objects.get()
+    assert (row.effort, row.level, row.minutes) == (workout.difficulty, "intermediate", workout.minutes)
+    page = web.get("/").content.decode()
+    assert f"difficulty {workout.difficulty}/10" in page
+    assert "Brutal" not in page
+    act("activity", pk=row.pk, kind="row", workout="", minutes="20", effort="9")
+    row.refresh_from_db()
+    assert row.effort is None
+
+
+def test_workout_difficulty_spans_the_library_and_follows_the_levels():
+    library = workouts.library().values()
+    assert {w.difficulty for w in library} == set(range(1, 11))
+    middle = [median(w.difficulty for w in library if w.level == lv) for lv in rowing.LEVELS]
+    assert middle == sorted(middle) and len(set(middle)) == 3
 
 
 # ── Rowing level ────────────────────────────────────────────────────────────
@@ -166,11 +189,9 @@ def test_effort_in_one_tap(act, web):
     [
         ({}, rowing.UP),
         ({"n": 5}, rowing.MORE),
-        ({"effort": None}, rowing.MORE),
-        ({"effort": 8}, rowing.STAY),
+        ({"hard": False}, rowing.STAY),
         ({"share": 0.8}, rowing.STAY),
         ({"share": 0.4}, rowing.EASE),
-        ({"effort": 9}, rowing.EASE),
         ({"level": "advanced"}, rowing.STAY),
     ],
 )
@@ -178,6 +199,13 @@ def test_level_advice(user, kwargs, kind):
     rows(user, **kwargs)
     advice = rowing.advise(user, TODAY)
     assert advice and advice.kind == kind
+
+
+def test_easy_workouts_alone_point_to_the_harder_ones(user):
+    rows(user, hard=False)
+    advice = rowing.advise(user, TODAY)
+    assert advice and advice.title == "Try the harder beginner workouts"
+    assert advice.try_these and all(w.level == "beginner" for w in advice.try_these)
 
 
 def test_moving_up_offers_the_next_level_at_a_familiar_length(user):
@@ -353,7 +381,7 @@ def test_settings_need_an_address_for_email(web):
 @pytest.mark.parametrize("phrase", ["fail", "cheat", "burn off", "make up for", "missed"])
 def test_tone(busy, phrase):
     Trip.objects.create(owner=busy, name="Sea", start=MONDAY - timedelta(20), end=MONDAY - timedelta(10))
-    rows(busy, effort=9)
+    rows(busy, share=0.4)
     text = " ".join(f"{s.text} {s.why}" for s in report.build(busy, MONDAY + timedelta(7)).suggestions)
     assert phrase not in text.lower()
 

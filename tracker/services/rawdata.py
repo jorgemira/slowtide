@@ -26,7 +26,10 @@ def week(owner: User, monday: date) -> str:
         "",
         "How to read it",
         "- Units: kg, cm, litres, hours, minutes, kcal, grams of protein.",
-        "- Hunger, mood and energy are 1 (low) to 5 (high). Exercise effort is 1 to 10.",
+        "- Hunger, mood and energy are 1 (low) to 5 (high). Exercise effort is how hard it felt, 1 to 10.",
+        "- Rowing sessions follow PyRow workouts (beginner, intermediate, advanced). Their difficulty, 1 to 10, is",
+        "  the workout's own intensity from its stroke rates and tensions, ranked across all 116 workouts. It is not",
+        "  how the row felt. Fewer minutes than the workout's length means it was cut short.",
         "- A fast means dinner was skipped that evening, so it shows on the next morning's weight.",
         "- The trend is a smoothed line through the weigh-ins; day-to-day scale changes are mostly water.",
         "- Anything not listed was not logged. That means unknown, not missed or zero.",
@@ -157,6 +160,8 @@ def _activity(a: Activity) -> str:
         bits.append(f"{a.distance_km:g} km")
     if a.level:
         bits.append(f"level {a.level}")
-    if a.effort is not None:
+    if a.effort is not None and a.kind == "row":
+        bits.append(f"workout difficulty {a.effort}/10")
+    elif a.effort is not None:
         bits.append(f"effort {a.effort}/10")
     return "exercise: " + ", ".join(bits)

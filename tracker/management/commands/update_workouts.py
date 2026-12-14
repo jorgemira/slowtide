@@ -17,6 +17,13 @@ def seconds(sections: list[dict]) -> int:
     return total
 
 
+def intensity(sections: list[dict]) -> float:
+    """How hard a workout is per minute, rest included. A stroke's work grows with stroke rate x tension, and how hard
+    it feels grows faster than linearly, hence the power. Only the order matters: the app turns it into a 1-10 rank."""
+    work = sum(s["duration"] * s.get("repeats", 1) * (s["stroke_rate"] * s["tension"] / 60) ** 1.5 for s in sections)
+    return work / max(1, seconds(sections))
+
+
 class Command(BaseCommand):
     help = "Rebuild tracker/data/pyrow.json."
 
@@ -25,7 +32,12 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         rows = [
-            {"name": w["name"], "level": w.get("level", "beginner"), "minutes": round(seconds(w["sections"]) / 60, 1)}
+            {
+                "name": w["name"],
+                "level": w.get("level", "beginner"),
+                "minutes": round(seconds(w["sections"]) / 60, 1),
+                "intensity": round(intensity(w["sections"]), 3),
+            }
             for w in json.loads(options["source"].read_text())
         ]
         FILE.write_text(json.dumps(rows, indent=0, ensure_ascii=False) + "\n")

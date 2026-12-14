@@ -5,7 +5,7 @@
 <a class="btn" href="{% url 'then' %}">Time machine: past forecasts</a>
 <a class="btn" href="{% url 'week' %}">Last week's recap</a>
 {% if reached or coming %}<section class="card"><h2>Milestones</h2>{% if coming %}<p>{{ coming.label }} is {{ coming.kg_away|floatformat:1 }} kg away.</p>{% endif %}{% for m in reached %}<div class="between"><span>{{ m.label }}</span><span class="soft">{{ m.date|date:"j M Y" }}</span></div>{% endfor %}</section>{% endif %}
-{% if rowing %}<section class="card"><h2>Rowing: {{ rowing.title }}</h2><p class="soft">{{ rowing.why }}</p>{% for w in rowing.try_these %}<div>{{ w.name }} <span class="soft">{{ w.minutes|floatformat:-1 }} min</span></div>{% endfor %}</section>{% endif %}
+{% if rowing %}<section class="card"><h2>Rowing: {{ rowing.title }}</h2><p class="soft">{{ rowing.why }}</p>{% for w in rowing.try_these %}<div>{{ w.name }} <span class="soft">{{ w.minutes|floatformat:-1 }} min · difficulty {{ w.difficulty }}/10</span></div>{% endfor %}</section>{% endif %}
 <section class="card"><div class="between"><h2>Markers</h2><a class="btn small" href="{% url 'markers' %}">Add</a></div>{% for m in markers %}<a class="item" href="{% url 'marker' m.pk %}"><div>{{ m.label }}<div class="soft">{{ m.date|date:"D j M Y" }}</div></div></a>{% empty %}<p class="soft">Mark things that explain the line, such as a trip or a new supplement.</p>{% endfor %}</section>
 <div class="stats">
 <div class="stat"><b>{% if o.fit %}{{ o.fit.per_week|floatformat:2 }} kg{% else %}?{% endif %}</b><span>{% if o.fit %}per week, from {{ o.fit.points }} weigh-ins{% else %}weekly rate needs 5 weigh-ins over 10 days{% endif %}</span></div>
